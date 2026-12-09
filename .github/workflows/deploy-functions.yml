@@ -34,6 +34,6 @@ jobs:
             case "$fn" in *[!a-z0-9-]*) echo "invalid function name: $fn"; exit 1;; esac
             test -f "supabase/functions/$fn/index.ts" || { echo "no such function: $fn"; exit 1; }
             echo "::group::$fn"
-            supabase functions deploy "$fn" --project-ref "$PROJECT_REF" --use-api
+            supabase functions deploy "$fn" --project-ref "$PROJECT_REF" --use-api --yes
             echo "::endgroup::"
           done
