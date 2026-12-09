@@ -45,6 +45,10 @@ with sync_playwright() as p:
             if mode["verify"] == "paid": return fulfill(route, {"ok": True, "paid": True, "via": "stripe", "diag_id": (body or {}).get("diag_id"), "linked": True})
             if mode["verify"] == "pending": return fulfill(route, {"ok": False, "paid": False, "status": "complete", "payment_status": "unpaid"})
             return fulfill(route, {"ok": False, "paid": False, "status": "open", "payment_status": "unpaid"})
+        if name == "upgrade-report":
+            final = json.loads(json.dumps(AI_OK["data"])); final["quick_wins"][0]["title"] = "QW FINAL"
+            final["process_audit"]["estimate_basis"] = "Estimativa: base de teste."; final["_meta"] = {"tier": "premium"}
+            return fulfill(route, {"status": "done", "data": final})
         return fulfill(route, {})
     page.route("**/functions/v1/**", handler); page.route("**/rest/v1/**", handler)
 
@@ -108,6 +112,9 @@ with sync_playwright() as p:
     page.goto(BASE + "/diagnostico.html?premium=1&session_id=cs_test_paid", wait_until="networkidle"); page.wait_for_timeout(800)
     locked = page.evaluate("['areaSection','gapsSection','roadmapSection','processSection'].filter(id=>document.getElementById(id).classList.contains('is-locked'))")
     check("4.1 paid: full report unlocked", page.locator("#screenResult.on").count() == 1 and locked == [] and not visible(page, "#upsellBox") and not visible(page, "#payPendingBox"), locked)
+    page.wait_for_function("document.getElementById('qwTitle').textContent === 'QW FINAL'", timeout=15000)
+    check("4.1b paid: final report from the decision model replaces the draft", "revisado" in page.inner_text("#finalReportNote") and "Estimativa: base de teste." in page.inner_text("#procMetrics"))
+    check("4.1c paid: upgrade requested for this diagnostic only after unlock", [c["body"].get("diag_id") for c in calls if c["name"] == "upgrade-report"] == [[c for c in calls if c["name"] == "verify-premium"][-1]["body"]["diag_id"]])
     vp = [c for c in calls if c["name"] == "verify-premium"][-1]["body"]
     check("4.2 verify-premium sent session + diag id", vp.get("session_id") == "cs_test_paid" and bool(vp.get("diag_id")), vp)
     shot(page, "new_4_paid", full_page=True)

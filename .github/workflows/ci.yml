@@ -24,6 +24,13 @@ jobs:
       - run: npm run typecheck
       - run: npx eslint src
       - run: npm run build
+      - name: Unit tests for the rules (savings, tool catalog, FAQ matcher, model routing)
+        run: npm run test:unit
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Edge function tests (Anthropic and Supabase mocked locally)
+        run: npm run test:functions
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

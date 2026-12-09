@@ -222,14 +222,11 @@ Deno.serve(async (req: Request) => {
           : { data: null as { name?: string; company?: string } | null };
 
         const ANON = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
-        EdgeRuntime.waitUntil(
-          fetch(`${SUPABASE_URL}/functions/v1/generate-report`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${ANON}`,
-            },
-            body: JSON.stringify({
+        EdgeRuntime.waitUntil((async () => {
+          // Paid report: the decision model reviews the draft first (upgrade-report),
+          // which then calls generate-report itself. If that step is unavailable for
+          // any reason, deliver the report directly so the customer is never left waiting.
+          const reportPayload = JSON.stringify({
               diag_id: fullRow.id,
               user_id: userId || fullRow.user_id || null,
               stripe_session_id: validatedSessionId,
@@ -243,9 +240,22 @@ Deno.serve(async (req: Request) => {
               maturity_level: fullRow.maturity_level,
               area_scores: fullRow.area_scores,
               ai_data: fullRow.ai_data || {},
-            }),
-          }).catch((e) => console.error("[verify-premium] report trigger failed", e)),
-        );
+            });
+          const post = (fn: string) =>
+            fetch(`${SUPABASE_URL}/functions/v1/${fn}`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${ANON}` },
+              body: reportPayload,
+            });
+          try {
+            const up = await post("upgrade-report");
+            if (up.ok) return;
+            console.error("[verify-premium] upgrade-report answered", up.status, "- delivering the draft report");
+          } catch (e) {
+            console.error("[verify-premium] upgrade-report unreachable - delivering the draft report", e);
+          }
+          await post("generate-report").catch((e) => console.error("[verify-premium] report trigger failed", e));
+        })());
       }
     }
 

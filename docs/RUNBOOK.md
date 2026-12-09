@@ -29,6 +29,10 @@ supabase functions deploy <name>      # e.g. create-kit-checkout
 supabase db push                      # applies new files in supabase/migrations
 ```
 
+Order for the December 2026 "deterministic first" change (ADR 0001): `supabase db push` first, then deploy
+`generate-diagnostic`, `scrape-company`, `copilot`, `upgrade-report` (new), `generate-report`, `verify-premium`,
+`stripe-webhook`. Every function that imports `_shared/` must be redeployed when `_shared/` changes.
+
 After every function deploy run the matching check in section 3. The repository and the
 deployed functions have drifted before (a fix sat in `main` for weeks while production kept
 failing), so *deployed* behaviour is the only thing that counts.
@@ -55,11 +59,22 @@ curl -s -X POST $B/functions/v1/copilot "${H[@]}" \
 
 Site: `/`, `/diagnostico.html`, `/kits/`, `/painel.html` return 200; an unknown URL shows the branded 404.
 
+### AI cost this month
+
+```sql
+select * from ai_cost_monthly where month = date_trunc('month', now())::date order by cost_usd desc;
+```
+
+Run it in the Supabase SQL editor (admins can also read it through the API). The WhatsApp bot's usage is not
+included — it calls Anthropic from Make; see the Anthropic console for the total.
+
+To change the model of a task without a deploy: set a function secret such as `AI_MODEL_REPORT_FINAL=claude-sonnet-5-5`.
+
 ## 4. When something breaks
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| Result page shows "Sua análise com IA ainda não foi gerada"; Copilot errors; WhatsApp bot only answers "em instantes te respondo melhor" | Anthropic credit balance at zero, or the model id was retired | Add credits at <https://console.anthropic.com/settings/billing> (turn on auto-reload). Model ids are in `generate-diagnostic`, `scrape-company`, `copilot` and in the Make scenario "WhatsApp Chat"; current list at <https://platform.claude.com/docs/en/about-claude/model-deprecations>. |
+| Result page shows "Sua análise com IA ainda não foi gerada"; Copilot errors; WhatsApp bot only answers "em instantes te respondo melhor" | Anthropic credit balance at zero, or the model id was retired | Add credits at <https://console.anthropic.com/settings/billing> (turn on auto-reload). Model ids are in `supabase/functions/_shared/ai.ts` (with automatic fallback) and in the Make scenario "WhatsApp Chat v2"; current list at <https://platform.claude.com/docs/en/about-claude/model-deprecations>. |
 | Kit page shows "O pagamento online não abriu agora" | `create-kit-checkout` failing | Run the check above; read the function log in Supabase; redeploy the function from `main`. |
 | Customer paid R$99 and sees no report | Webhook did not unlock the row, or the diagnostic has no AI analysis | Stripe → Developers → Webhooks: look for failed deliveries and resend. In `diagnostic_responses`, the row needs `unlocked = true` and a non-empty `ai_data`; `report_data` gets a row when the report e-mail is sent. |
 | Customer says the panel shows "Gratuito" after paying | Diagnostic row not linked to their login e-mail | The buyer must log in with the same e-mail used in the quiz. Check `diagnostic_responses.email` and `unlocked`. |
@@ -73,5 +88,6 @@ Database migrations are forward-only: write a new migration that undoes the chan
 
 ## 6. Tests
 
-`tests/e2e/run_all.sh` (see `tests/e2e/README.md`). Runs in CI on every pull request. The backend is mocked,
+`tests/e2e/run_all.sh` (see `tests/e2e/README.md`), `npm run test:unit` (rules) and `npm run test:functions`
+(edge functions under Deno against a local mock; needs `deno` on PATH). All run in CI on every pull request. The backend is mocked,
 so these protect the front-end behaviour; they do not prove the deployed functions work — section 3 does.

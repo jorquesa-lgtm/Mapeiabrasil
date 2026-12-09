@@ -218,7 +218,7 @@ export function buildReportHtml(data: {
             <div style="font-size:11px;color:#7a9ec8;margin-top:2px;">Horas salvas/semana</div>
           </div>
           <div style="text-align:center;">
-            <div style="font-size:28px;font-weight:700;color:#f5c842;">R$${pa.money_saved_month || "0"}</div>
+            <div style="font-size:28px;font-weight:700;color:#f5c842;">${/^R\$/.test(String(pa.money_saved_month || "")) ? pa.money_saved_month : "R$" + (pa.money_saved_month || "0")}</div>
             <div style="font-size:11px;color:#7a9ec8;margin-top:2px;">Economia mensal estimada</div>
           </div>
         </div>

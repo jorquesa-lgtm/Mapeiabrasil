@@ -24,6 +24,7 @@ tests/e2e/run_all.sh        # see tests/e2e/README.md — backend fully mocked
 
 - [`docs/RUNBOOK.md`](docs/RUNBOOK.md) — how production is wired, health checks, what to do when something breaks
 - [`docs/AUDIT-2026-12.md`](docs/AUDIT-2026-12.md) — December 2026 audit: findings, what was fixed, what is still open
+- [`docs/adr/`](docs/adr) — architecture decisions (0001: deterministic first, model per task)
 - [`CHANGELOG.md`](CHANGELOG.md)
 - [`docs/growth/`](docs/growth) — go-to-market notes
 

@@ -71,6 +71,14 @@ const AREA_PT: Record<string, string> = {
 
 const MATURITY = ["", "Inicial", "Em Despertar", "Em Transição", "Escalável", "Avançado"];
 
+// Savings are written by the server as "R$300 a R$650"; older reports stored
+// the bare figure. Show both without doubling the currency sign.
+function money(v: unknown): string {
+  const t = String(v ?? "").trim();
+  if (!t) return "—";
+  return /^R\$/.test(t) ? t : `R$${t}`;
+}
+
 // report_data rows are written only after the server verified the unlock.
 function isReportUnlocked(r: ReportItem): boolean {
   return !r._fromDiag || r.unlocked === true;
@@ -1045,7 +1053,7 @@ function ProcessAuditSection({ audit }: { audit: { process_name: string; current
           {[
             { val: `${audit.automation_potential}%`, label: "Potencial de automação", color: "#00e5c8" },
             { val: `${audit.hours_saved_week}h`, label: "Horas salvas/semana", color: "#4da6ff" },
-            { val: `R$${audit.money_saved_month}`, label: "Economia mensal", color: "#f5c842" },
+            { val: money(audit.money_saved_month), label: "Economia mensal", color: "#f5c842" },
           ].map(({ val, label, color }) => (
             <div key={label} style={{ textAlign: "center" }}>
               <div style={{ fontSize: 26, fontWeight: 700, color, lineHeight: 1 }}>{val}</div>
@@ -2182,7 +2190,7 @@ function buildPrintHtml(report: ReportItem, profile: UserProfile | null): string
       <div style="display:flex;gap:24px;flex-wrap:wrap;">
         <div style="text-align:center;"><div style="font-size:24px;font-weight:700;color:#00897b;">${pa.automation_potential}%</div><div style="font-size:11px;color:#888;">Potencial de automação</div></div>
         <div style="text-align:center;"><div style="font-size:24px;font-weight:700;color:#1a7ff0;">${pa.hours_saved_week}h</div><div style="font-size:11px;color:#888;">Horas salvas/semana</div></div>
-        <div style="text-align:center;"><div style="font-size:24px;font-weight:700;color:#f57f17;">R$${pa.money_saved_month}</div><div style="font-size:11px;color:#888;">Economia mensal</div></div>
+        <div style="text-align:center;"><div style="font-size:24px;font-weight:700;color:#f57f17;">${money(pa.money_saved_month)}</div><div style="font-size:11px;color:#888;">Economia mensal</div></div>
       </div>
     </div>
     ${(pa.steps || []).map(s => {
