@@ -15,21 +15,21 @@
 <title>Diagnóstico MapeIA - Sua empresa está pronta para IA?</title>
 <meta name="description" content="Faça o diagnóstico de maturidade digital da MapeIA: 35 perguntas, ~10 minutos. Descubra onde sua PME perde tempo e dinheiro e receba um plano de ação 30/60/90.">
 <meta name="robots" content="index, follow, max-image-preview:large">
-<link rel="canonical" href="https://mapeiabrasil.com/diagnostico.html">
+<link rel="canonical" href="https://www.mapeiabrasil.com/diagnostico.html">
 <meta name="theme-color" content="#0077cc">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MapeIA Brasil">
 <meta property="og:locale" content="pt_BR">
-<meta property="og:url" content="https://mapeiabrasil.com/diagnostico.html">
+<meta property="og:url" content="https://www.mapeiabrasil.com/diagnostico.html">
 <meta property="og:title" content="Diagnóstico MapeIA — Sua empresa está pronta para IA?">
 <meta property="og:description" content="35 perguntas, ~10 minutos. Descubra onde sua PME perde tempo e dinheiro e receba um plano de ação. Gratuito de fazer.">
-<meta property="og:image" content="https://mapeiabrasil.com/og-image.png">
+<meta property="og:image" content="https://www.mapeiabrasil.com/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Diagnóstico MapeIA — Sua empresa está pronta para IA?">
 <meta name="twitter:description" content="35 perguntas, ~10 minutos. Descubra onde sua PME perde tempo e dinheiro. Gratuito de fazer.">
-<meta name="twitter:image" content="https://mapeiabrasil.com/og-image.png">
+<meta name="twitter:image" content="https://www.mapeiabrasil.com/og-image.png">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
@@ -381,6 +381,10 @@
     .navbtns{padding:16px 28px;}
     .qtitle{font-size:26px;}
   }
+  /* iOS Safari zooms the whole page when a focused field is below 16px. */
+  @media (max-width:768px){
+    input[type="text"],input[type="email"],input[type="tel"],input[type="url"],input:not([type]),select,textarea{font-size:16px !important;}
+  }
   @media (max-width:640px){
     .topnav{padding:14px 20px;}
     .shell{padding:28px 16px 60px;}
@@ -516,7 +520,7 @@
       </div>
       <div class="intro-pill" style="margin:0 auto 16px;"><span class="dot"></span> Diagnóstico concluído</div>
       <h1 style="font-size:28px;line-height:1.2;margin-bottom:12px;">Seu diagnóstico está pronto<span id="pwName"></span>.</h1>
-      <p style="font-size:15px;color:var(--secondary);max-width:400px;margin:0 auto 24px;line-height:1.6;">Analisamos suas 33 respostas e geramos seu relatório completo: score por área, gaps críticos, 3 quick wins priorizados e seu roadmap 30/60/90 executável.</p>
+      <p style="font-size:15px;color:var(--secondary);max-width:400px;margin:0 auto 24px;line-height:1.6;">Analisamos suas 35 respostas e geramos seu relatório completo: score por área, gaps críticos, 3 quick wins priorizados e seu roadmap 30/60/90 executável.</p>
 
       <div style="background:linear-gradient(145deg,rgba(0,119,204,.04),rgba(10,138,122,.04));border:1px solid rgba(10,138,122,.2);border-radius:16px;padding:26px 24px;text-align:left;box-shadow:var(--shadow-md);max-width:420px;margin:0 auto;">
         <div style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--teal2);margin-bottom:6px;">O que você desbloqueia</div>
@@ -811,8 +815,26 @@
         </div>
       </div>
 
+      <!-- Payment still settling (Pix/boleto): shown instead of the upsell -->
+      <div class="upsell" id="payPendingBox" style="display:none;">
+        <span class="upsell-pill">Pagamento em confirmação</span>
+        <h3 class="upsell-h">Recebemos seu pedido</h3>
+        <p class="upsell-p">Pagamentos por Pix ou boleto podem levar alguns minutos (boleto, até 3 dias úteis) para serem confirmados. Assim que a confirmação chegar, seu relatório completo é liberado e enviado para o seu e-mail. Você não precisa pagar novamente.</p>
+        <a href="https://wa.me/5511922031943?text=Ol%C3%A1!%20Paguei%20meu%20diagn%C3%B3stico%20MapeIA%20e%20quero%20confirmar%20o%20recebimento." target="_blank" rel="noopener" style="font-size:14px;color:var(--accent);font-weight:600;">Falar com a MapeIA no WhatsApp</a>
+      </div>
+
+      <!-- AI analysis could not be generated: never sell a report we cannot deliver -->
+      <div class="upsell" id="aiRetryBox" style="display:none;">
+        <span class="upsell-pill">Análise personalizada</span>
+        <h3 class="upsell-h">Sua análise com IA ainda não foi gerada</h3>
+        <p class="upsell-p">Seu score e suas respostas estão salvos. A análise personalizada (quick wins, roadmap 30/60/90 e auditoria de processo) não respondeu agora. Tente gerar de novo — leva menos de um minuto e você não precisa responder nada outra vez.</p>
+        <button type="button" class="upsell-btn" id="aiRetryBtn">Gerar minha análise agora &rarr;</button>
+        <p id="aiRetryMsg" role="status" style="font-size:13px;color:var(--secondary);margin-top:14px;min-height:18px;"></p>
+        <a href="https://wa.me/5511922031943?text=Ol%C3%A1!%20Fiz%20o%20diagn%C3%B3stico%20MapeIA%20e%20a%20an%C3%A1lise%20n%C3%A3o%20foi%20gerada.%20Podem%20me%20ajudar%3F" target="_blank" rel="noopener" style="font-size:14px;color:var(--accent);font-weight:600;">Prefere ajuda? Fale com a MapeIA no WhatsApp</a>
+      </div>
+
       <!-- Upsell CTA -->
-      <div class="upsell">
+      <div class="upsell" id="upsellBox">
         <span class="upsell-pill">Diagnóstico Premium</span>
         <h3 class="upsell-h">Quer o <em>relatório completo</em> da sua empresa?</h3>
         <p class="upsell-p">Score por subárea, 3 quick wins detalhados, processo crítico com impacto financeiro estimado, roadmap 30/60/90 e PDF com a sua marca.</p>
@@ -826,6 +848,10 @@
         <div class="upsell-price-sub">Pagamento único — seu relatório completo é liberado na hora</div>
         <button type="button" class="upsell-btn" id="premiumBtn">Quero o relatório completo &rarr;</button>
       </div>
+
+      <p style="text-align:center;margin-top:28px;">
+        <button type="button" id="restartBtn" style="background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;">Refazer o diagnóstico do zero</button>
+      </p>
     </div>
   </section>
 
@@ -1376,6 +1402,7 @@ const state = {
   capturedEmail: '',  // captured at inline email step (after Q4)
   capturedName: '',   // captured at intro screen name field
   emailCaptured: false, // true once email step was passed
+  paymentPending: false, // checkout finished but the money has not settled yet (Pix/boleto)
 };
 
 // --- Google Ads: Purchase conversion (R$99 diagnostic unlock) ---
@@ -1883,12 +1910,69 @@ async function saveFullDiagnostic(whatsapp, company){
     }).catch(() => {});
   }
 
-  // Save diagnostic.
-  // The id is generated here and the row is NOT read back: visitors may insert
-  // but not read diagnostics (RLS), and `.insert().select()` made Postgres
-  // reject the whole insert (401), so no diagnostic was being saved at all.
+  await persistDiagnostic(email, authedUserId);
+
+  // Premium verification
+  if (state.isPremium && (state.stripeSessionId || state.accessCode)) {
+    try {
+      const verifyRes = await fetch(`${SUPABASE_URL}/functions/v1/verify-premium`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+          apikey: SUPABASE_ANON_KEY,
+        },
+        body: JSON.stringify({
+          session_id: state.stripeSessionId || undefined,
+          access_code: state.accessCode || undefined,
+          diag_id: state.diagId,
+          user_id: authedUserId,
+        }),
+      });
+      const v = await verifyRes.json().catch(() => ({}));
+      state.premiumVerified = !!(v && v.ok && v.paid);
+      state.paymentPending = !state.premiumVerified && !!v && v.status === 'complete' && v.payment_status === 'unpaid';
+    } catch (err) {
+      state.premiumVerified = false;
+    }
+    if (!state.premiumVerified) state.isPremium = false;
+  } else if (state.isPremium && !state.stripeSessionId && !state.accessCode) {
+    state.isPremium = false;
+  }
+
+  if (state.premiumVerified) {
+    sessionStorage.removeItem('mapeia_is_premium');
+    sessionStorage.removeItem('mapeia_stripe_session_id');
+    sessionStorage.removeItem('mapeia_access_code');
+    markUnlocked();
+  }
+
+  clearProgress(); // quiz is done — clear saved local progress (diag saved server-side + sessionStorage)
+  // Paid (or valid access code) shows the full report; everyone else sees the
+  // score + Quick Win #1 with the detailed sections locked behind the R$99 unlock.
+  if (state.premiumVerified) fireAdsPurchase();
+  renderResult();
+  showScreen('result');
+}
+
+// Remembers, for this tab only, that this diagnostic was unlocked, so a reload
+// of the result page does not lock a paying customer's report again.
+function markUnlocked(){
+  try { if (state.diagId) sessionStorage.setItem('mapeia_premium_unlocked', state.diagId); } catch (e) {}
+}
+
+// Saves the diagnostic row and mirrors it in sessionStorage.
+// The id is generated here and the row is NOT read back: visitors may insert
+// but not read diagnostics (RLS), and `.insert().select()` made Postgres
+// reject the whole insert (401), so no diagnostic was being saved at all.
+// Visitors cannot update rows either, so a later AI retry saves a new row.
+async function persistDiagnostic(email, authedUserId, isRetry = false){
+  let savedId = null;
   try {
-    const planTier = state.isPremium ? 'premium' : 'free';
+    // 'premium' only when there is a payment/access code to verify; the server
+    // sets the tier for real when it unlocks the row. (Every quiz used to be
+    // stored as 'premium', which made the column meaningless.)
+    const planTier = (state.isPremium && (state.stripeSessionId || state.accessCode)) ? 'premium' : 'free';
     const newDiagId = (window.crypto && crypto.randomUUID)
       ? crypto.randomUUID()
       : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
@@ -1912,15 +1996,23 @@ async function saveFullDiagnostic(whatsapp, company){
         maturity_level: state.level.num,
         plan_tier: planTier,
         unlocked: false,
-        stripe_session_id: state.stripeSessionId || null,
+        // A Stripe session can be linked to one row only (unique index); on a
+        // retry the first row already holds it, so the new row must not.
+        stripe_session_id: isRetry ? null : (state.stripeSessionId || null),
         website_url: state.websiteUrl || '',
         company_intel: state.companyIntel || {},
         ai_data: state.aiData || {},
       });
     if (diagErr) throw diagErr;
-    state.diagId = newDiagId;
+    savedId = newDiagId;
+  } catch (err) { console.error('diag insert failed', err); }
+
+  if (savedId) state.diagId = savedId;
+  // Mirror the result in this tab even when the save failed, so a reload, a
+  // cancelled checkout or the browser's back button never loses the result.
+  try {
     sessionStorage.setItem('mapeia_diag_meta', JSON.stringify({
-      diag_id: newDiagId,
+      diag_id: state.diagId || null,
       user_id: authedUserId,
       sector: state.answers.sector || '',
       global_score: state.globalScore,
@@ -1929,55 +2021,11 @@ async function saveFullDiagnostic(whatsapp, company){
       answers: state.answers,
       answerLabels: state.answerLabels,
     }));
-  } catch (err) { console.error('diag insert failed', err); }
+  } catch (e) {}
 
   if (state.aiData) sessionStorage.setItem('mapeia_diag_result', JSON.stringify(state.aiData));
+  else sessionStorage.removeItem('mapeia_diag_result');
   if (state.companyIntel) sessionStorage.setItem('mapeia_company_intel', JSON.stringify(state.companyIntel));
-
-  // Premium verification
-  if (state.isPremium && (state.stripeSessionId || state.accessCode)) {
-    try {
-      const verifyRes = await fetch(`${SUPABASE_URL}/functions/v1/verify-premium`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-          apikey: SUPABASE_ANON_KEY,
-        },
-        body: JSON.stringify({
-          session_id: state.stripeSessionId || undefined,
-          access_code: state.accessCode || undefined,
-          diag_id: state.diagId,
-          user_id: authedUserId,
-        }),
-      });
-      const v = await verifyRes.json().catch(() => ({}));
-      state.premiumVerified = !!(v && v.ok && v.paid);
-    } catch (err) {
-      state.premiumVerified = false;
-    }
-    if (!state.premiumVerified) state.isPremium = false;
-  } else if (state.isPremium && !state.stripeSessionId && !state.accessCode) {
-    state.isPremium = false;
-  }
-
-  if (state.premiumVerified) {
-    sessionStorage.removeItem('mapeia_is_premium');
-    sessionStorage.removeItem('mapeia_stripe_session_id');
-    sessionStorage.removeItem('mapeia_access_code');
-  }
-
-  clearProgress(); // quiz is done — clear saved local progress (diag saved server-side + sessionStorage)
-  if (state.premiumVerified) {
-    // Paid (or valid access code) — show the full report
-    fireAdsPurchase();
-    renderResult();
-    showScreen('result');
-  } else {
-    // Free tier — reveal score + Quick Win #1; detailed sections stay locked + R$99 upsell
-    renderResult();
-    showScreen('result');
-  }
 }
 
 // Paywall: diagnostic is ready but locked behind payment.
@@ -1991,6 +2039,7 @@ function showPaywall(){
 // Paywall purchase button → Stripe checkout, returns to ?paid=1
 const pwBuyBtn = document.getElementById('pwBuyBtn');
 if (pwBuyBtn) pwBuyBtn.addEventListener('click', async () => {
+  if (!state.aiData) { if (!restoreSavedResult()) showScreen('intro'); return; }
   pwBuyBtn.disabled = true;
   const original = pwBuyBtn.textContent;
   pwBuyBtn.textContent = 'Redirecionando para pagamento...';
@@ -2004,8 +2053,8 @@ if (pwBuyBtn) pwBuyBtn.addEventListener('click', async () => {
         plan: 'premium',
         email: state.capturedEmail || '',
         diag_id: state.diagId || undefined,
-        success_url: 'https://mapeiabrasil.com/diagnostico.html?paid=1',
-        cancel_url: 'https://mapeiabrasil.com/diagnostico.html?cancelled=1',
+        success_url: 'https://www.mapeiabrasil.com/diagnostico.html?paid=1',
+        cancel_url: 'https://www.mapeiabrasil.com/diagnostico.html?cancelled=1',
       }),
     });
     const data = await resp.json();
@@ -2240,24 +2289,20 @@ if (accessCodeApply) {
   const sessionId = params.get('session_id');
   const accessCode = sessionStorage.getItem('mapeia_access_code');
 
-  // Cancelled Stripe payment — if the diagnostic is still in sessionStorage, show paywall again
+  // "Refazer o diagnóstico" / "Novo diagnóstico": start clean on purpose.
+  if (params.get('novo') === '1') {
+    clearSavedResult();
+    params.delete('novo');
+    window.history.replaceState({}, '', window.location.pathname + (params.toString() ? '?' + params.toString() : ''));
+  }
+
+  // Cancelled Stripe payment — give the visitor their result back, with the
+  // unlock offer still there, instead of dropping them on an empty form.
   if (isCancelledReturn) {
     params.delete('cancelled');
     window.history.replaceState({}, '', window.location.pathname + (params.toString() ? '?' + params.toString() : ''));
-    const savedMeta = sessionStorage.getItem('mapeia_diag_meta');
-    if (savedMeta) {
-      try {
-        const meta = JSON.parse(savedMeta);
-        state.diagId = meta.diag_id;
-        state.globalScore = meta.global_score ?? 0;
-        state.areaScores = meta.area_scores || {};
-        state.answers = meta.answers || {};
-        state.capturedName = sessionStorage.getItem('mapeia_lead_name') || '';
-        state.capturedEmail = sessionStorage.getItem('mapeia_lead_email') || '';
-      } catch (_) {}
-      showPaywall(); // show paywall again — they can retry payment
-      return;
-    }
+    sessionStorage.removeItem('mapeia_premium_deepdive');
+    if (restoreSavedResultSoon()) return;
     // No saved diag — send to intro
     showScreen('intro');
     return;
@@ -2277,6 +2322,9 @@ if (accessCodeApply) {
   // session_id) and unlocks the full report without charging again.
   if (sessionId || params.get('premium') === '1') {
     state.isPremium = true;
+    // An access code validated on the homepage arrives with ?premium=1 too;
+    // without this it was dropped and the code never unlocked anything.
+    if (accessCode) state.accessCode = accessCode;
     if (sessionId) {
       state.stripeSessionId = sessionId;
       sessionStorage.setItem('mapeia_stripe_session_id', sessionId);
@@ -2324,6 +2372,11 @@ if (accessCodeApply) {
     return; // stay on intro
   }
 
+  // Same tab, quiz already finished (reload, browser back from Stripe, or a
+  // link back to this page): show the saved result instead of an empty form.
+  // A sector chip from the homepage is an explicit request for a new quiz.
+  if (!params.get('sector') && restoreSavedResultSoon()) return;
+
   // Fresh start — sector pre-select from homepage chips
   const presetSector = params.get('sector');
   if (presetSector) {
@@ -2338,6 +2391,63 @@ if (accessCodeApply) {
   }
   // Stay on the intro screen; quiz starts when the user clicks "Começar".
 })();
+
+// boot() runs while this module is still being evaluated, before the constants
+// declared further down (kit maps etc.) exist. So boot only checks that there
+// is something to restore and defers the rendering to a microtask, which runs
+// right after the module finishes loading and before the first paint.
+function hasSavedResult(){
+  try {
+    const meta = JSON.parse(sessionStorage.getItem('mapeia_diag_meta') || 'null');
+    return !!(meta && meta.area_scores && Object.keys(meta.area_scores).length);
+  } catch (_) { return false; }
+}
+function restoreSavedResultSoon(){
+  if (!hasSavedResult()) return false;
+  queueMicrotask(() => { if (!restoreSavedResult()) showScreen('intro'); });
+  return true;
+}
+
+// Rebuilds the finished diagnostic from this tab's sessionStorage and shows it.
+// Returns false when there is nothing to restore.
+function restoreSavedResult(){
+  let meta = null, aiData = null;
+  try { meta = JSON.parse(sessionStorage.getItem('mapeia_diag_meta') || 'null'); } catch (_) {}
+  try { aiData = JSON.parse(sessionStorage.getItem('mapeia_diag_result') || 'null'); } catch (_) {}
+  if (!meta || !meta.area_scores || !Object.keys(meta.area_scores).length) return false;
+
+  state.diagId = meta.diag_id || null;
+  state.globalScore = meta.global_score ?? 0;
+  state.areaScores = meta.area_scores || {};
+  state.answers = meta.answers || {};
+  state.answerLabels = meta.answerLabels || {};
+  state.level = (LEVELS.find(l => state.globalScore >= l.min && state.globalScore <= l.max) || LEVELS[0]);
+  state.weakestArea = Object.keys(state.areaScores).sort((a, b) => state.areaScores[a] - state.areaScores[b])[0] || 'process';
+  state.aiData = (aiData && typeof aiData === 'object' && Object.keys(aiData).length) ? aiData : null;
+  state.capturedName  = sessionStorage.getItem('mapeia_lead_name')  || '';
+  state.capturedEmail = sessionStorage.getItem('mapeia_lead_email') || '';
+  state.emailCaptured = !!state.capturedEmail;
+  state.companyName   = sessionStorage.getItem('mapeia_lead_company') || '';
+  state.websiteUrl    = sessionStorage.getItem('mapeia_lead_website') || '';
+  try { const ci = sessionStorage.getItem('mapeia_company_intel'); if (ci) state.companyIntel = JSON.parse(ci); } catch (_) {}
+
+  // Unlocked earlier in this tab -> stay unlocked. Otherwise the free view.
+  const unlockedId = sessionStorage.getItem('mapeia_premium_unlocked');
+  const unlocked = !!unlockedId && unlockedId === (state.diagId || '');
+  state.isPremium = unlocked;
+  state.premiumVerified = unlocked;
+
+  renderResult();
+  showScreen('result');
+  return true;
+}
+
+// Forgets the finished diagnostic kept in this tab (used by "Refazer").
+function clearSavedResult(){
+  ['mapeia_diag_meta','mapeia_diag_result','mapeia_company_intel','mapeia_premium_unlocked','mapeia_premium_deepdive']
+    .forEach(k => { try { sessionStorage.removeItem(k); } catch (_) {} });
+  clearProgress();
+}
 
 // Restore a completed diagnostic and show the report after payment is verified.
 async function handlePaidReturn(sessionId, accessCode){
@@ -2381,23 +2491,31 @@ async function handlePaidReturn(sessionId, accessCode){
     });
     const v = await verifyRes.json().catch(() => ({}));
     state.premiumVerified = !!(v && v.ok && v.paid);
+    // Pix/boleto: checkout finished, money not in yet. The webhook unlocks the
+    // report when it settles — do not show a "buy" button again in the meantime.
+    state.paymentPending = !state.premiumVerified && !!v && v.status === 'complete' && v.payment_status === 'unpaid';
   } catch (_) { state.premiumVerified = false; }
 
   // Clean the URL params
   const clean = window.location.pathname;
   window.history.replaceState({}, '', clean);
+  sessionStorage.removeItem('mapeia_premium_deepdive');
 
   if (state.premiumVerified && state.aiData) {
     sessionStorage.removeItem('mapeia_is_premium');
     sessionStorage.removeItem('mapeia_stripe_session_id');
     sessionStorage.removeItem('mapeia_access_code');
+    markUnlocked();
     clearProgress();
     fireAdsPurchase();
     renderResult();
     showScreen('result');
   } else if (state.aiData) {
-    // Payment not confirmed yet (e.g. session still processing) — show paywall again
-    showPaywall();
+    // Payment not confirmed. Show the result again: with a "pagamento em
+    // confirmação" notice for Pix/boleto, or the unlock offer otherwise.
+    state.isPremium = false;
+    renderResult();
+    showScreen('result');
   } else if (state.premiumVerified) {
     // Paid but sessionStorage was cleared (browser closed between quiz and return).
     // The report is saved in the dashboard — redirect them there.
@@ -2543,6 +2661,23 @@ function areaColor(score){
 function renderResult(){
   const ai = state.aiData;
 
+  // renderResult can run again after an AI retry: undo what an earlier pass hid.
+  ['gapsSection','roadmapSection','processSection'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = '';
+  });
+
+  // Exactly one closing block is shown:
+  //  - analysis missing  -> retry box (never sell a report we cannot deliver)
+  //  - payment settling  -> pending notice (never ask to pay twice)
+  //  - free tier         -> R$99 upsell
+  //  - unlocked          -> none
+  const aiMissing = !ai;
+  const show = (id, on) => { const el = document.getElementById(id); if (el) el.style.display = on ? '' : 'none'; };
+  show('aiRetryBox', aiMissing);
+  show('payPendingBox', !aiMissing && state.paymentPending && !state.isPremium);
+  show('upsellBox', !aiMissing && !state.paymentPending && !state.isPremium);
+
   // Header
   document.getElementById('resNum').textContent = state.globalScore;
   const lvlTitle = ai?.level_title || state.level.name;
@@ -2581,8 +2716,6 @@ function renderResult(){
     ['areaSection','gapsSection','roadmapSection','processSection'].forEach(id => {
       document.getElementById(id)?.classList.remove('is-locked');
     });
-    const upsell = document.querySelector('.upsell');
-    if (upsell) upsell.style.display = 'none';
 
     // QW 2
     const qw2 = ai?.quick_wins?.[1];
@@ -2856,10 +2989,12 @@ function esc(s){ return (s || '').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 const _premiumBtn = document.getElementById('premiumBtn');
 if (_premiumBtn) _premiumBtn.addEventListener('click', async () => {
   const btn = document.getElementById('premiumBtn');
+  // The paid report is built from the AI analysis. Without it there is nothing
+  // to deliver, so never open the checkout — offer the retry instead.
+  if (!state.aiData) { renderResult(); document.getElementById('aiRetryBox')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   btn.disabled = true;
   btn.textContent = 'Redirecionando...';
 
-  // Signal that after payment the user should start the full 33-question flow
   sessionStorage.setItem('mapeia_premium_deepdive', '1');
 
   try {
@@ -2877,7 +3012,7 @@ if (_premiumBtn) _premiumBtn.addEventListener('click', async () => {
         diag_id: state.diagId || undefined,
         score: state.globalScore,
         success_url: `${window.location.origin}/diagnostico.html?premium=1`,
-        cancel_url: `${window.location.href}`,
+        cancel_url: `${window.location.origin}/diagnostico.html?cancelled=1`,
       }),
     });
     const d = await resp.json().catch(() => ({}));
@@ -2887,8 +3022,7 @@ if (_premiumBtn) _premiumBtn.addEventListener('click', async () => {
       console.error('checkout error', d);
       btn.disabled = false;
       btn.textContent = 'Quero o relatório completo \u2192';
-      const detail = d?.detail || d?.error || '';
-      alert('Erro ao iniciar pagamento.' + (detail ? '\n\nDetalhe: ' + String(detail).slice(0, 400) : ''));
+      alert('Não foi possível abrir o pagamento agora. Tente novamente em instantes ou fale com a gente pelo WhatsApp.');
     }
   } catch (err) {
     console.error('checkout fetch failed', err);
@@ -2896,6 +3030,54 @@ if (_premiumBtn) _premiumBtn.addEventListener('click', async () => {
     btn.textContent = 'Quero o relatório completo \u2192';
     alert('Erro ao iniciar pagamento. Verifique sua conexão e tente novamente.');
   }
+});
+
+// ---------------------------------------------------------------------------
+// AI analysis retry (result screen, shown only when the analysis is missing)
+// ---------------------------------------------------------------------------
+const _aiRetryBtn = document.getElementById('aiRetryBtn');
+if (_aiRetryBtn) _aiRetryBtn.addEventListener('click', async () => {
+  const msg = document.getElementById('aiRetryMsg');
+  const label = _aiRetryBtn.textContent;
+  _aiRetryBtn.disabled = true;
+  _aiRetryBtn.textContent = 'Gerando sua análise…';
+  if (msg) msg.textContent = 'Isso pode levar até um minuto.';
+  let data = null;
+  try { data = await callAI(); } catch (_) {}
+  if (data) {
+    state.aiData = data;
+    let uid = null;
+    try { const { data: { session: cs } } = await supabase.auth.getSession(); uid = cs?.user?.id || null; } catch (_) {}
+    const wasUnlocked = state.premiumVerified;
+    await persistDiagnostic(state.capturedEmail || sessionStorage.getItem('mapeia_lead_email') || '', uid, true);
+    if (wasUnlocked) markUnlocked();
+    if (msg) msg.textContent = '';
+    renderResult();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } else if (msg) {
+    msg.textContent = 'Ainda não foi possível gerar. Tente de novo em alguns minutos ou fale com a gente pelo WhatsApp — suas respostas continuam salvas.';
+  }
+  _aiRetryBtn.disabled = false;
+  _aiRetryBtn.textContent = label;
+});
+
+// "Refazer o diagnóstico do zero"
+const _restartBtn = document.getElementById('restartBtn');
+if (_restartBtn) _restartBtn.addEventListener('click', () => {
+  if (!confirm('Começar um novo diagnóstico? O resultado atual deixa de aparecer nesta aba.')) return;
+  clearSavedResult();
+  window.location.href = '/diagnostico.html';
+});
+
+// Coming back with the browser's back button (e.g. from the Stripe page) can
+// restore this page from the back/forward cache with the pay buttons still
+// stuck on "Redirecionando...". Put them back in a usable state.
+window.addEventListener('pageshow', (e) => {
+  if (!e.persisted) return;
+  const pb = document.getElementById('premiumBtn');
+  if (pb) { pb.disabled = false; pb.textContent = 'Quero o relatório completo \u2192'; }
+  const pw = document.getElementById('pwBuyBtn');
+  if (pw && pw.disabled) { pw.disabled = false; pw.textContent = 'Desbloquear meu diagnóstico \u2192'; }
 });
 </script>
 
