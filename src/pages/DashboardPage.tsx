@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import type { User } from "@supabase/supabase-js";
-import { supabase } from "../lib/supabase";
-import { LogOut, FileText, Star, Clock, ChevronRight, Download, RefreshCw, Target, Plus, Trash2, Check, Calendar, Flag, Eye, X } from "lucide-react";
+import { supabase, supabaseUrl, supabaseAnonKey } from "../lib/supabase";
+import { LogOut, FileText, Star, Clock, ChevronRight, Download, RefreshCw, Target, Plus, Trash2, Check, Calendar, Flag, Eye, X, Lock } from "lucide-react";
 import AtivarSection from "../components/ativar/AtivarSection";
 import CopilotDrawer from "../components/CopilotDrawer";
 
@@ -48,6 +48,10 @@ interface ReportItem {
   };
   // present when sourced directly from diagnostic_responses
   _fromDiag?: boolean;
+  // diagnostic_responses.unlocked — true once the R$99 unlock (or an access
+  // code) was verified by the server. report_data rows only exist for
+  // unlocked diagnostics, so they are always treated as unlocked.
+  unlocked?: boolean;
   global_score?: number;
   maturity_level?: number;
   sector?: string;
@@ -67,6 +71,15 @@ const AREA_PT: Record<string, string> = {
 
 const MATURITY = ["", "Inicial", "Em Despertar", "Em Transição", "Escalável", "Avançado"];
 
+// report_data rows are written only after the server verified the unlock.
+function isReportUnlocked(r: ReportItem): boolean {
+  return !r._fromDiag || r.unlocked === true;
+}
+
+function hasAiAnalysis(r: ReportItem): boolean {
+  return !!r.ai_data && Object.keys(r.ai_data).length > 0;
+}
+
 export default function DashboardPage({ user }: { user: User }) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [subscription, setSubscription] = useState<Subscription | null>(null);
@@ -77,6 +90,10 @@ export default function DashboardPage({ user }: { user: User }) {
   const [kitSubscriptions, setKitSubscriptions] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<"relatorios" | "metas" | "playbooks">("relatorios");
   const [viewingReport, setViewingReport] = useState<ReportItem | null>(null);
+  // R$99 unlock started from this panel
+  const [payNotice, setPayNotice] = useState<"" | "confirmed" | "pending" | "failed">("");
+  const [unlockingId, setUnlockingId] = useState<string | null>(null);
+  const [unlockError, setUnlockError] = useState("");
 
   // Track mobile viewport so layouts that use fixed two-column grids can stack.
   const [isMobile, setIsMobile] = useState(
@@ -98,11 +115,9 @@ export default function DashboardPage({ user }: { user: User }) {
         site: r.respondent_site || '',
       };
     }
-    const leads = r._fromDiag
-      ? (r as any).leads
-      : (r as any).diagnostic_responses?.leads;
+    const leads = r._fromDiag ? r.leads : r.diagnostic_responses?.leads;
     return {
-      name: leads?.name || r.email || (r as any).diagnostic_responses?.email || '',
+      name: leads?.name || r.email || r.diagnostic_responses?.email || '',
       company: leads?.company || '',
       site: '',
     };
@@ -135,7 +150,7 @@ export default function DashboardPage({ user }: { user: User }) {
       // Primary: diagnostic_responses linked by user_id (all diagnostics, free + premium)
       supabase
         .from("diagnostic_responses")
-        .select("id, created_at, global_score, maturity_level, sector, area_scores, ai_data, plan_tier, stripe_session_id, email, leads(name, company)")
+        .select("id, created_at, global_score, maturity_level, sector, area_scores, ai_data, plan_tier, unlocked, stripe_session_id, email, leads(name, company)")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })
         .limit(20),
@@ -152,7 +167,7 @@ export default function DashboardPage({ user }: { user: User }) {
     const diagRows = (diagsByUid.data ?? []) as Array<{
       id: string; created_at: string; global_score: number; maturity_level: number;
       sector: string; area_scores: Record<string, number>; ai_data: ReportItem["ai_data"];
-      plan_tier: string; stripe_session_id: string; email?: string;
+      plan_tier: string; unlocked?: boolean; stripe_session_id: string; email?: string;
       leads?: { name?: string; company?: string } | null;
     }>;
 
@@ -176,6 +191,7 @@ export default function DashboardPage({ user }: { user: User }) {
         pdf_sent: false,
         ai_data: d.ai_data || {},
         _fromDiag: true,
+        unlocked: d.unlocked === true,
         global_score: d.global_score,
         maturity_level: d.maturity_level,
         sector: d.sector,
@@ -201,7 +217,7 @@ export default function DashboardPage({ user }: { user: User }) {
           .limit(20),
         supabase
           .from("diagnostic_responses")
-          .select("id, created_at, global_score, maturity_level, sector, area_scores, ai_data, plan_tier, stripe_session_id, email, leads(name, company)")
+          .select("id, created_at, global_score, maturity_level, sector, area_scores, ai_data, plan_tier, unlocked, stripe_session_id, email, leads(name, company)")
           .eq("email", user.email ?? "")
           .order("created_at", { ascending: false })
           .limit(20),
@@ -218,7 +234,7 @@ export default function DashboardPage({ user }: { user: User }) {
         (emailDiags.data as Array<{
           id: string; created_at: string; global_score: number; maturity_level: number;
           sector: string; area_scores: Record<string, number>; ai_data: ReportItem["ai_data"];
-          plan_tier: string; stripe_session_id: string; email?: string;
+          plan_tier: string; unlocked?: boolean; stripe_session_id: string; email?: string;
           leads?: { name?: string; company?: string } | null;
         }>) || []
       )
@@ -230,6 +246,7 @@ export default function DashboardPage({ user }: { user: User }) {
           pdf_sent: false,
           ai_data: d.ai_data || {},
           _fromDiag: true,
+          unlocked: d.unlocked === true,
           global_score: d.global_score,
           maturity_level: d.maturity_level,
           sector: d.sector,
@@ -252,6 +269,65 @@ export default function DashboardPage({ user }: { user: User }) {
 
   useEffect(() => { loadData(); }, [user.id]);
 
+  // Back from Stripe after unlocking a diagnostic from this panel: confirm the
+  // payment with the server (it unlocks the row and sends the report), then
+  // reload. The Stripe webhook does the same in the background, so this only
+  // makes the result show up immediately.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const sessionId = params.get("session_id");
+    if (!sessionId) return;
+    const diagId = params.get("diag") || undefined;
+    window.history.replaceState(null, "", "/painel.html");
+    (async () => {
+      try {
+        const res = await fetch(`${supabaseUrl}/functions/v1/verify-premium`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${supabaseAnonKey}`, apikey: supabaseAnonKey },
+          body: JSON.stringify({ session_id: sessionId, diag_id: diagId, user_id: user.id }),
+        });
+        const v = await res.json().catch(() => ({}));
+        if (v?.ok && v?.paid) setPayNotice("confirmed");
+        else if (v?.status === "complete" && v?.payment_status === "unpaid") setPayNotice("pending");
+        else setPayNotice("failed");
+      } catch {
+        setPayNotice("failed");
+      }
+      loadData(true);
+    })();
+  }, []);
+
+  // Opens the R$99 checkout for one specific diagnostic. The diag id travels in
+  // the Stripe metadata, so the webhook unlocks exactly this row.
+  async function handleUnlock(report: ReportItem) {
+    setUnlockError("");
+    setUnlockingId(report.id);
+    try {
+      const origin = window.location.origin;
+      const res = await fetch(`${supabaseUrl}/functions/v1/create-checkout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${supabaseAnonKey}`, apikey: supabaseAnonKey },
+        body: JSON.stringify({
+          plan: "premium",
+          email: user.email ?? undefined,
+          diag_id: report.id,
+          score: report.global_score,
+          success_url: `${origin}/painel.html?paid=1&diag=${report.id}`,
+          cancel_url: `${origin}/painel.html`,
+        }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (d?.url) {
+        window.location.href = d.url;
+        return;
+      }
+      setUnlockError("Não foi possível abrir o pagamento agora. Tente novamente em instantes.");
+    } catch {
+      setUnlockError("Erro de conexão. Verifique sua internet e tente novamente.");
+    }
+    setUnlockingId(null);
+  }
+
   // Fetch active kit subscriptions for this user
   useEffect(() => {
     if (!user?.email) return;
@@ -267,7 +343,7 @@ export default function DashboardPage({ user }: { user: User }) {
   }
 
   function handleDownloadPdf() {
-    if (!selectedReport) return;
+    if (!selectedReport || !(seesAllReports || isReportUnlocked(selectedReport))) return;
     const win = window.open("", "_blank");
     if (!win) return;
     win.document.write(buildPrintHtml(selectedReport, profile));
@@ -276,14 +352,23 @@ export default function DashboardPage({ user }: { user: User }) {
   }
 
   function handleViewReport() {
-    if (selectedReport) setViewingReport(selectedReport);
+    if (selectedReport && (seesAllReports || isReportUnlocked(selectedReport))) setViewingReport(selectedReport);
   }
 
   // A kit subscriber gets the re-diagnostic + tracking benefits (Option A:
   // Evolução was folded into kits). hasKit is true with any active kit.
   const hasKit = kitSubscriptions.length > 0;
   const isEvolucao = hasKit || (subscription?.plan === "subscription" && subscription?.status === "active");
-  const isPremium = !!subscription && subscription.status === "active";
+  // Premium used to be read only from `subscriptions` by user_id — a column the
+  // Stripe webhook never fills (it stores the buyer's e-mail). So every customer
+  // who paid the R$99 unlock was shown the "Gratuito" plan. The reliable signal
+  // is the diagnostic itself: the server marks it unlocked and writes the report.
+  const hasActiveSubscription = !!subscription && subscription.status === "active";
+  const hasUnlockedReport = reports.some(isReportUnlocked);
+  const isPremium = hasActiveSubscription || hasKit || hasUnlockedReport;
+  // A subscriber sees every diagnostic in full; otherwise each diagnostic is
+  // full only if it was unlocked.
+  const seesAllReports = hasActiveSubscription || hasKit;
 
   if (loading) {
     return (
@@ -316,7 +401,7 @@ export default function DashboardPage({ user }: { user: User }) {
 
       {/* Topnav */}
       <nav className="panel-nav" style={{ padding: "16px 32px", borderBottom: "1px solid #1e3a5f", background: "#060c1a", display: "flex", alignItems: "center", justifyContent: "space-between", position: "sticky", top: 0, zIndex: 50 }}>
-        <a href="/diagnostico.html" style={{ fontFamily: "Georgia, serif", fontSize: 22, color: "#f4f8ff", textDecoration: "none" }}>
+        <a href="/" style={{ fontFamily: "Georgia, serif", fontSize: 22, color: "#f4f8ff", textDecoration: "none" }}>
           MapeIA <span style={{ color: "#00e5c8" }}>Brasil</span>
         </a>
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
@@ -346,6 +431,19 @@ export default function DashboardPage({ user }: { user: User }) {
               : "Nenhum relatório encontrado. Complete um diagnóstico para começar."}
           </p>
         </div>
+
+        {payNotice && (
+          <div role="status" className="fade-in" style={{
+            marginBottom: 24, padding: "14px 18px", borderRadius: 12, fontSize: 14, lineHeight: 1.5,
+            background: payNotice === "confirmed" ? "rgba(0,200,150,.1)" : payNotice === "pending" ? "rgba(245,200,66,.1)" : "rgba(255,64,85,.1)",
+            border: `1px solid ${payNotice === "confirmed" ? "rgba(0,200,150,.3)" : payNotice === "pending" ? "rgba(245,200,66,.3)" : "rgba(255,64,85,.3)"}`,
+            color: payNotice === "confirmed" ? "#00e5c8" : payNotice === "pending" ? "#f5c842" : "#ff8095",
+          }}>
+            {payNotice === "confirmed" && "Pagamento confirmado. Seu relatório completo está liberado abaixo — também enviamos o acesso para o seu e-mail."}
+            {payNotice === "pending" && "Recebemos seu pedido. Pagamentos por Pix ou boleto podem levar alguns minutos (boleto, até 3 dias úteis). Assim que for confirmado, o relatório é liberado aqui e enviado por e-mail — não é preciso pagar de novo."}
+            {payNotice === "failed" && "Não conseguimos confirmar o pagamento agora. Se você concluiu a compra, o relatório é liberado automaticamente em alguns minutos. Em caso de dúvida, fale com a gente pelo WhatsApp."}
+          </div>
+        )}
 
         {/* Plan card + actions */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16, marginBottom: 36 }}>
@@ -429,6 +527,10 @@ export default function DashboardPage({ user }: { user: User }) {
                 onView={handleViewReport}
                 isEvolucao={isEvolucao}
                 isPremium={isPremium}
+                unlocked={seesAllReports || isReportUnlocked(selectedReport)}
+                onUnlock={() => handleUnlock(selectedReport)}
+                unlocking={unlockingId === selectedReport.id}
+                unlockError={unlockError}
                 allReports={reports}
                 userId={user.id}
                 userEmail={user.email ?? ""}
@@ -450,12 +552,12 @@ export default function DashboardPage({ user }: { user: User }) {
             : null;
 
           const KIT_MAP: Record<string, { name: string; desc: string; url: string; color: string; emoji: string; price: string }> = {
-            service: { name: "Atendente 24h no WhatsApp", desc: "Seu atendimento está lento ou ausente fora do horário. Este kit instala um atendente IA que responde clientes 24h no seu WhatsApp.", url: "/kits/kit-atendente.html", color: "#1a9ff0", emoji: "🤖", price: "R$250" },
-            sales:   { name: "Follow-up Automático de Leads", desc: "Sua área de vendas está fraca. Este kit envia 3 mensagens WhatsApp personalizadas para leads que não responderam — automaticamente.", url: "/kits/kit-followup.html", color: "#00e5c8", emoji: "💬", price: "R$199" },
-            process: { name: "Agendamento Anti-No-Show", desc: "Seus processos têm gargalos manuais. Este kit elimina no-shows com lembretes automáticos 24h e 1h antes do compromisso.", url: "/kits/kit-agendamento.html", color: "#a78bfa", emoji: "📅", price: "R$199" },
-            data:    { name: "Cobrança Amigável Automática", desc: "Sua gestão financeira precisa de atenção. Este kit envia cobranças automáticas via WhatsApp com Pix — sem você fazer a ligação difícil.", url: "/kits/kit-cobranca.html", color: "#f5c842", emoji: "💰", price: "R$199" },
-            infra:   { name: "Cobrança Amigável Automática", desc: "Sua infraestrutura digital tem lacunas. Comece recuperando receita automaticamente com este kit de cobrança via WhatsApp.", url: "/kits/kit-cobranca.html", color: "#f5c842", emoji: "💰", price: "R$199" },
-            ai:      { name: "Follow-up Automático de Leads", desc: "Você ainda não usa IA nos processos de vendas. Este kit aplica IA diretamente na recuperação de leads — resultado visível em dias.", url: "/kits/kit-followup.html", color: "#00e5c8", emoji: "💬", price: "R$199" },
+            service: { name: "Atendente 24h no WhatsApp", desc: "Seu atendimento está lento ou ausente fora do horário. Este kit instala um atendente IA que responde clientes 24h no seu WhatsApp.", url: "/kits/kit-atendente.html", color: "#1a9ff0", emoji: "🤖", price: "R$149" },
+            sales:   { name: "Follow-up Automático de Leads", desc: "Sua área de vendas está fraca. Este kit envia 3 mensagens WhatsApp personalizadas para leads que não responderam — automaticamente.", url: "/kits/kit-followup.html", color: "#00e5c8", emoji: "💬", price: "R$149" },
+            process: { name: "Agendamento Anti-No-Show", desc: "Seus processos têm gargalos manuais. Este kit elimina no-shows com lembretes automáticos 24h e 1h antes do compromisso.", url: "/kits/kit-agendamento.html", color: "#a78bfa", emoji: "📅", price: "R$149" },
+            data:    { name: "Cobrança Amigável Automática", desc: "Sua gestão financeira precisa de atenção. Este kit envia cobranças automáticas via WhatsApp com Pix — sem você fazer a ligação difícil.", url: "/kits/kit-cobranca.html", color: "#f5c842", emoji: "💰", price: "R$149" },
+            infra:   { name: "Cobrança Amigável Automática", desc: "Sua infraestrutura digital tem lacunas. Comece recuperando receita automaticamente com este kit de cobrança via WhatsApp.", url: "/kits/kit-cobranca.html", color: "#f5c842", emoji: "💰", price: "R$149" },
+            ai:      { name: "Follow-up Automático de Leads", desc: "Você ainda não usa IA nos processos de vendas. Este kit aplica IA diretamente na recuperação de leads — resultado visível em dias.", url: "/kits/kit-followup.html", color: "#00e5c8", emoji: "💬", price: "R$149" },
           };
 
           const kit = weakest ? KIT_MAP[weakest] : null;
@@ -487,7 +589,7 @@ export default function DashboardPage({ user }: { user: User }) {
                 </div>
                 <div style={{ textAlign: "center", flexShrink: 0 }}>
                   <div style={{ fontSize: 28, fontWeight: 700, color: kit.color, fontFamily: "monospace", lineHeight: 1 }}>{kit.price}</div>
-                  <div style={{ fontSize: 11, color: "#4a6fa0", marginTop: 4 }}>pagamento único</div>
+                  <div style={{ fontSize: 11, color: "#4a6fa0", marginTop: 4 }}>por mês · cancele quando quiser</div>
                 </div>
               </div>
             </div>
@@ -496,7 +598,7 @@ export default function DashboardPage({ user }: { user: User }) {
 
         {/* Evolucao upsell */}
         {!isEvolucao && (
-          <EvolucaoUpsell userEmail={user.email ?? ""} />
+          <EvolucaoUpsell />
         )}
 
         {/* Contact footer */}
@@ -536,7 +638,10 @@ export default function DashboardPage({ user }: { user: User }) {
           ? ((selectedReport as ReportItem & { diagnostic_responses?: { area_scores?: Record<string,number>; sector?: string; maturity_level?: number; global_score?: number } }).diagnostic_responses ?? selectedReport)
           : null;
         const aiD = selectedReport?.ai_data ?? {};
-        if (!diagD) return null;
+        if (!diagD || !selectedReport) return null;
+        // The Copilot is part of the paid diagnostic / kits. It also receives the
+        // whole report as context, so it must not run on a locked diagnostic.
+        if (!isPremium || !(seesAllReports || isReportUnlocked(selectedReport))) return null;
         const quickWins = (aiD as { quick_wins?: Array<{ title: string; description?: string; tool?: string }> }).quick_wins ?? [];
         const roadmap   = (aiD as { roadmap?: Record<string, { title: string; actions?: Array<{ title: string; description?: string; tool?: string }> }> }).roadmap ?? {};
         const gaps      = (aiD as { gaps?: Array<{ title: string; severity: string; area?: string }> }).gaps ?? [];
@@ -600,7 +705,7 @@ function ActionCard({ onRefresh, refreshing }: { onRefresh: () => void; refreshi
       <div style={{ fontSize: 11, fontWeight: 700, color: "#4a6fa0", letterSpacing: ".1em", textTransform: "uppercase", marginBottom: 12 }}>Ações Rápidas</div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <a
-          href="/diagnostico.html"
+          href="/diagnostico.html?novo=1"
           style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 16px", background: "rgba(26,127,240,.1)", border: "1px solid rgba(26,127,240,.2)", borderRadius: 10, color: "#4da6ff", textDecoration: "none", fontSize: 14, fontWeight: 600, transition: "all .2s" }}
         >
           <FileText size={16} /> Novo diagnóstico
@@ -618,7 +723,11 @@ function ActionCard({ onRefresh, refreshing }: { onRefresh: () => void; refreshi
   );
 }
 
-function ReportDetail({ report, onDownload, onView, isEvolucao, isPremium, allReports, userId, userEmail, clientName, respondentName, respondentCompany }: { report: ReportItem; onDownload: () => void; onView: () => void; isEvolucao: boolean; isPremium?: boolean; allReports: ReportItem[]; userId?: string; userEmail?: string; clientName?: string; respondentName?: string; respondentCompany?: string }) {
+function ReportDetail({ report, onDownload, onView, isEvolucao, isPremium, unlocked, onUnlock, unlocking, unlockError, allReports, userId, userEmail, clientName, respondentName, respondentCompany }: {
+  report: ReportItem; onDownload: () => void; onView: () => void; isEvolucao: boolean; isPremium: boolean;
+  unlocked: boolean; onUnlock: () => void; unlocking: boolean; unlockError: string;
+  allReports: ReportItem[]; userId?: string; userEmail?: string; clientName?: string; respondentName?: string; respondentCompany?: string;
+}) {
   const ai = report.ai_data || {};
   // Normalise: _fromDiag items have score data flat on the item; joined items nest it under diagnostic_responses
   const diag = report._fromDiag
@@ -665,6 +774,7 @@ function ReportDetail({ report, onDownload, onView, isEvolucao, isPremium, allRe
             <div style={{ fontSize: 32, fontWeight: 700, color: scoreColor, lineHeight: 1 }}>{score}</div>
             <div style={{ fontSize: 11, color: "#4a6fa0", marginTop: 2 }}>{maturity}</div>
           </div>
+          {unlocked && (<>
           <button
             onClick={onView}
             className="btn-hover"
@@ -679,6 +789,7 @@ function ReportDetail({ report, onDownload, onView, isEvolucao, isPremium, allRe
           >
             <Download size={14} /> Baixar PDF
           </button>
+          </>)}
         </div>
       </div>
 
@@ -693,7 +804,7 @@ function ReportDetail({ report, onDownload, onView, isEvolucao, isPremium, allRe
           </p>
         )}
 
-        {diag?.area_scores ? (
+        {unlocked && diag?.area_scores ? (
           <div style={{ marginBottom: 24 }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: "#4a6fa0", letterSpacing: ".1em", textTransform: "uppercase", marginBottom: 14 }}>
               Score por Área
@@ -731,7 +842,7 @@ function ReportDetail({ report, onDownload, onView, isEvolucao, isPremium, allRe
           <div style={{ marginBottom: 24 }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: "#4a6fa0", letterSpacing: ".1em", textTransform: "uppercase", marginBottom: 14 }}>Quick Wins</div>
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              {((ai as { quick_wins?: Array<{ title: string; description: string; tool: string; tool_cost: string; impact: string }> }).quick_wins || []).map((w, i) => (
+              {((ai as { quick_wins?: Array<{ title: string; description: string; tool: string; tool_cost: string; impact: string }> }).quick_wins || []).slice(0, unlocked ? undefined : 1).map((w, i) => (
                 <div key={i} style={{ padding: "14px 16px", background: "#102240", border: "1px solid #1e3a5f", borderRadius: 10 }}>
                   <div style={{ fontSize: 11, color: "#4da6ff", fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", marginBottom: 4 }}>Quick Win {i + 1}</div>
                   <div style={{ fontSize: 14, fontWeight: 700, color: "#f4f8ff", marginBottom: 6 }}>{w.title}</div>
@@ -749,7 +860,7 @@ function ReportDetail({ report, onDownload, onView, isEvolucao, isPremium, allRe
         )}
 
         {/* Roadmap */}
-        {Boolean((ai as { roadmap?: unknown }).roadmap) && (
+        {unlocked && Boolean((ai as { roadmap?: unknown }).roadmap) && (
           <RoadmapSection
             roadmap={(ai as { roadmap: Record<string, { title: string; subtitle: string; actions: Array<{ title: string; description: string; tool: string }> }> }).roadmap}
             reportId={report.id}
@@ -757,14 +868,50 @@ function ReportDetail({ report, onDownload, onView, isEvolucao, isPremium, allRe
           />
         )}
 
-        {/* Evolucao-only: process audit */}
-        {isEvolucao && Boolean((ai as { process_audit?: unknown }).process_audit) && (
+        {/* Process audit — part of the R$99 report (it used to be shown only to the
+            retired "Evolução" plan, so paying customers never saw it here). */}
+        {unlocked && Boolean((ai as { process_audit?: unknown }).process_audit) && (
           <ProcessAuditSection audit={(ai as { process_audit: { process_name: string; current_state: string; automation_potential: number; hours_saved_week: number; money_saved_month: string; steps: Array<{ label: string; status: string; fix: string }> } }).process_audit} />
         )}
 
-        {!isEvolucao && (
-          <div style={{ marginTop: 16, padding: "16px 20px", background: "rgba(0,229,200,.04)", border: "1px dashed rgba(0,229,200,.2)", borderRadius: 10, textAlign: "center" }}>
-            <div style={{ fontSize: 13, color: "#7a9ec8", marginBottom: 8 }}>Auditoria de Processos e Gaps disponível no plano <strong style={{ color: "#00e5c8" }}>Evolução</strong></div>
+        {/* Locked diagnostic: say what is inside and offer the unlock right here */}
+        {!unlocked && (
+          <div style={{ marginTop: 8, padding: "24px 22px", background: "rgba(26,127,240,.06)", border: "1px solid rgba(26,127,240,.25)", borderRadius: 12 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11, fontWeight: 700, letterSpacing: ".1em", textTransform: "uppercase", color: "#4da6ff", marginBottom: 10 }}>
+              <Lock size={13} /> Relatório completo bloqueado
+            </div>
+            {hasAiAnalysis(report) ? (
+              <>
+                <div style={{ fontSize: 16, fontWeight: 700, color: "#f4f8ff", marginBottom: 8 }}>Desbloqueie o plano de ação deste diagnóstico</div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 18 }}>
+                  {["Score das 6 áreas com benchmark do seu setor", "Os 3 quick wins priorizados, com ferramenta e custo", "Roadmap 30/60/90 dias com checklist", "Auditoria do processo crítico com economia estimada", "Relatório em PDF e Copiloto de Implementação"].map(f => (
+                    <div key={f} style={{ fontSize: 13, color: "#c8daf0", display: "flex", alignItems: "center", gap: 8 }}>
+                      <Check size={13} strokeWidth={2.5} style={{ color: "#00e5c8", flexShrink: 0 }} /> {f}
+                    </div>
+                  ))}
+                </div>
+                <button
+                  onClick={onUnlock}
+                  disabled={unlocking}
+                  className="btn-hover"
+                  style={{ background: "linear-gradient(135deg,#1a7ff0,#00b8d4)", border: "none", borderRadius: 10, padding: "13px 24px", color: "#fff", fontSize: 15, fontWeight: 700, cursor: unlocking ? "default" : "pointer", fontFamily: "inherit", opacity: unlocking ? 0.7 : 1, transition: "all .2s" }}
+                >
+                  {unlocking ? "Abrindo pagamento..." : "Desbloquear por R$99 →"}
+                </button>
+                <div style={{ fontSize: 12, color: "#7a9ec8", marginTop: 10 }}>Pagamento único · Stripe · liberado na hora</div>
+                {unlockError && <div role="alert" style={{ fontSize: 13, color: "#ff8095", marginTop: 10 }}>{unlockError}</div>}
+              </>
+            ) : (
+              <>
+                <div style={{ fontSize: 16, fontWeight: 700, color: "#f4f8ff", marginBottom: 8 }}>A análise personalizada deste diagnóstico não foi gerada</div>
+                <div style={{ fontSize: 13, color: "#c8daf0", lineHeight: 1.6, marginBottom: 16 }}>
+                  Seu score foi salvo, mas a análise com IA não respondeu naquele momento. Refaça o diagnóstico para gerar o plano de ação — leva cerca de 10 minutos.
+                </div>
+                <a href="/diagnostico.html?novo=1" style={{ display: "inline-block", background: "linear-gradient(135deg,#1a7ff0,#00b8d4)", borderRadius: 10, padding: "12px 22px", color: "#fff", fontSize: 14, fontWeight: 700, textDecoration: "none" }}>
+                  Refazer o diagnóstico →
+                </a>
+              </>
+            )}
           </div>
         )}
 
@@ -889,7 +1036,7 @@ function ProcessAuditSection({ audit }: { audit: { process_name: string; current
     <div style={{ marginBottom: 24 }}>
       <div style={{ fontSize: 11, fontWeight: 700, color: "#4a6fa0", letterSpacing: ".1em", textTransform: "uppercase", marginBottom: 14 }}>
         Auditoria do Processo Crítico
-        <span style={{ marginLeft: 8, background: "rgba(0,229,200,.1)", border: "1px solid rgba(0,229,200,.2)", borderRadius: 99, padding: "2px 8px", fontSize: 10, color: "#00e5c8", fontWeight: 700 }}>Evolução</span>
+        <span style={{ marginLeft: 8, background: "rgba(0,229,200,.1)", border: "1px solid rgba(0,229,200,.2)", borderRadius: 99, padding: "2px 8px", fontSize: 10, color: "#00e5c8", fontWeight: 700 }}>Premium</span>
       </div>
       <div style={{ background: "#102240", border: "1px solid #1e3a5f", borderRadius: 10, padding: 20, marginBottom: 12 }}>
         <div style={{ fontSize: 15, fontWeight: 700, color: "#f4f8ff", marginBottom: 6 }}>{audit.process_name}</div>
@@ -972,7 +1119,7 @@ function ScoreEvolutionChart({ reports, isEvolucao }: { reports: ReportItem[]; i
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: "#4a6fa0", letterSpacing: ".1em", textTransform: "uppercase" }}>Evolução do Score</div>
           <div style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "rgba(0,229,200,.08)", border: "1px solid rgba(0,229,200,.2)", borderRadius: 99, padding: "2px 8px", fontSize: 10, fontWeight: 700, color: "#00e5c8", letterSpacing: ".08em", textTransform: "uppercase" }}>
-            <Star size={9} /> Evolução
+            <Star size={9} /> Kits
           </div>
         </div>
         <div style={{ position: "relative", background: "#102240", border: "1px solid #1e3a5f", borderRadius: 10, overflow: "hidden" }}>
@@ -1005,7 +1152,7 @@ function ScoreEvolutionChart({ reports, isEvolucao }: { reports: ReportItem[]; i
             </svg>
             <div style={{ fontSize: 13, fontWeight: 700, color: "#f4f8ff" }}>Histórico de evolução</div>
             <div style={{ fontSize: 12, color: "#7a9ec8", textAlign: "center", maxWidth: 220 }}>
-              Acompanhe a evolução do seu score ao longo do tempo com o plano Evolução.
+              Incluído em qualquer kit de automação: refaça o diagnóstico todo mês e acompanhe a evolução do seu score.
             </div>
           </div>
         </div>
@@ -1045,7 +1192,7 @@ function ScoreEvolutionChart({ reports, isEvolucao }: { reports: ReportItem[]; i
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: "#4a6fa0", letterSpacing: ".1em", textTransform: "uppercase" }}>Evolução do Score</div>
           <div style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "rgba(0,229,200,.08)", border: "1px solid rgba(0,229,200,.2)", borderRadius: 99, padding: "2px 8px", fontSize: 10, fontWeight: 700, color: "#00e5c8", letterSpacing: ".08em", textTransform: "uppercase" }}>
-            <Star size={9} /> Evolução
+            <Star size={9} /> Kits
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
@@ -1436,7 +1583,7 @@ function EmptyState() {
       <div style={{ fontSize: 14, color: "#7a9ec8", marginBottom: 24, maxWidth: 380, margin: "0 auto 24px" }}>
         Complete o diagnóstico para receber seu relatório personalizado de maturidade em IA.
       </div>
-      <a href="/diagnostico.html" style={{ display: "inline-flex", alignItems: "center", gap: 8, background: "linear-gradient(135deg,#1a7ff0,#00b8d4)", color: "#fff", padding: "12px 28px", borderRadius: 10, textDecoration: "none", fontSize: 14, fontWeight: 600 }}>
+      <a href="/diagnostico.html?novo=1" style={{ display: "inline-flex", alignItems: "center", gap: 8, background: "linear-gradient(135deg,#1a7ff0,#00b8d4)", color: "#fff", padding: "12px 28px", borderRadius: 10, textDecoration: "none", fontSize: 14, fontWeight: 600 }}>
         Começar diagnóstico
       </a>
     </div>
@@ -1831,7 +1978,7 @@ function GoalsSection({ userId, latestReport }: { userId: string; latestReport: 
   );
 }
 
-function EvolucaoUpsell({ userEmail: _userEmail }: { userEmail: string }) {
+function EvolucaoUpsell() {
   return (
     <div style={{ marginTop: 40, background: "linear-gradient(135deg, #0d1d35 0%, #0a1628 100%)", border: "1px solid #1e3a5f", borderRadius: 16, padding: "32px 28px", position: "relative", overflow: "hidden" }}>
       <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse 50% 60% at 90% 50%, rgba(0,229,200,.05) 0%, transparent 60%)", pointerEvents: "none" }} />
@@ -1859,7 +2006,7 @@ function EvolucaoUpsell({ userEmail: _userEmail }: { userEmail: string }) {
           >
             Ver os kits
           </a>
-          <div style={{ fontSize: 12, color: "#4a6fa0", marginTop: 8 }}>a partir de R$199 · pagamento único</div>
+          <div style={{ fontSize: 12, color: "#4a6fa0", marginTop: 8 }}>a partir de R$149/mês · cancele quando quiser</div>
         </div>
       </div>
     </div>
