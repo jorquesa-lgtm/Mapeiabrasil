@@ -15,21 +15,21 @@
 <title>Kit Presença Social — MapeIA Brasil</title>
 <meta name="description" content="Conteúdo nas redes sociais no automático. Mantenha presença constante sem esforço manual. Kit de automação social da MapeIA para PMEs.">
 <meta name="robots" content="index, follow, max-image-preview:large">
-<link rel="canonical" href="https://mapeiabrasil.com/kits/kit-presenca.html">
+<link rel="canonical" href="https://www.mapeiabrasil.com/kits/kit-presenca.html">
 <meta name="theme-color" content="#0077cc">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MapeIA Brasil">
 <meta property="og:locale" content="pt_BR">
-<meta property="og:url" content="https://mapeiabrasil.com/kits/kit-presenca.html">
+<meta property="og:url" content="https://www.mapeiabrasil.com/kits/kit-presenca.html">
 <meta property="og:title" content="Kit Presença Social — MapeIA Brasil">
 <meta property="og:description" content="Conteúdo nas redes sociais no automático. Mantenha presença constante sem esforço manual. Kit de automação social da MapeIA para PMEs.">
-<meta property="og:image" content="https://mapeiabrasil.com/og-image.png">
+<meta property="og:image" content="https://www.mapeiabrasil.com/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Kit Presença Social — MapeIA Brasil">
 <meta name="twitter:description" content="Conteúdo nas redes sociais no automático. Mantenha presença constante sem esforço manual. Kit de automação social da MapeIA para PMEs.">
-<meta name="twitter:image" content="https://mapeiabrasil.com/og-image.png">
+<meta name="twitter:image" content="https://www.mapeiabrasil.com/og-image.png">
 <style>
   :root {
   --bg:        #fbfbfd;
@@ -146,7 +146,7 @@
 <nav style="position:sticky;top:0;z-index:1000;background:rgba(251,251,253,.95);backdrop-filter:blur(20px);border-bottom:1px solid rgba(0,0,0,.07);font-family:'DM Sans',sans-serif;">
   <div id="kitNavInner" style="max-width:1160px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;height:60px;padding:0 28px;">
     <a href="/" style="display:flex;align-items:center;gap:8px;text-decoration:none;flex-shrink:0;">
-      <img src="/Gemini_Generated_Image_lbnbxrlbnbxrlbnb.png" alt="MapeIA Brasil" style="height:32px;width:auto;">
+      <img src="/mapeia-logo-nav.png" alt="MapeIA Brasil" style="height:32px;width:auto;">
       <span style="font-size:14px;font-weight:700;color:#1d1d1f;letter-spacing:-.01em;">MapeIA Brasil</span>
     </a>
     <div id="kitNavLinks" style="align-items:center;gap:4px;">
@@ -175,6 +175,10 @@
   <a href="/diagnostico.html" style="margin-top:20px;background:#0077cc;color:#fff;padding:14px;border-radius:12px;font-size:15px;font-weight:700;text-decoration:none;text-align:center;">Iniciar diagnóstico →</a>
 </div>
 <style>
+  /* An older page rule (nav{display:flex;padding:20px 40px}) still matched this
+     header: it squeezed the logo and menu button into the middle on phones and
+     made the bar 100px tall, so the mobile menu opened 40px too high. */
+  body > nav{display:block!important;padding:0!important;}
   /* Hamburger hidden on desktop, shown on mobile */
   #kitHamBtn{display:none;}
   @media(max-width:720px){
@@ -371,7 +375,7 @@ Quer saber como? Clique no link da bio e faça o diagnóstico gratuito da sua cl
         <div class="inc muted">Publicação automática (requer Buffer pago)</div>
         <div class="inc muted">Criação de imagens (por você)</div>
       </div>
-      <a href="https://mapeiabrasil.com/#planos" class="btn-p">Adquirir por R$149</a>
+      <a href="https://www.mapeiabrasil.com/#planos" class="btn-p">Adquirir por R$149</a>
       <div style="text-align:center;margin:8px 0 4px;">
         <button type="button" id="kitCodeToggle" style="background:none;border:none;color:#86868b;font-size:12px;opacity:.75;cursor:pointer;font-family:'DM Sans',sans-serif;">Tenho um código de acesso →</button>
       </div>
@@ -401,6 +405,25 @@ Quer saber como? Clique no link da bio e faça o diagnóstico gratuito da sua cl
 
 <script>
 (function(){
+  // When the online checkout cannot be opened, do not leave the buyer at a dead
+  // end: offer to finish the purchase with a person on WhatsApp instead.
+  var KIT_NAMES = {kit1:'Kit Atendente 24h', kit2:'Kit Follow-up de Leads', kit3:'Kit Agendamento Anti-No-Show', kit4:'Kit Cobrança Amigável', kit5:'Kit Presença Social', bundle:'Pacote Completo (5 kits)'};
+  function checkoutFallback(btn, kitId){
+    var name = KIT_NAMES[kitId] || 'kit de automação';
+    var wa = 'https://wa.me/5511922031943?text=' + encodeURIComponent('Olá! Quero assinar o ' + name + ' e o pagamento no site não abriu. Podem me ajudar a concluir?');
+    var box = btn.parentNode.querySelector('.checkout-fallback');
+    if(!box){
+      box = document.createElement('div');
+      box.className = 'checkout-fallback';
+      box.setAttribute('role','alert');
+      box.style.cssText = 'margin-top:12px;padding:14px 16px;border-radius:12px;background:#fff8e6;border:1px solid #f0d58a;color:#5c4400;font-size:14px;line-height:1.5;text-align:left;';
+      btn.parentNode.insertBefore(box, btn.nextSibling);
+    }
+    box.innerHTML = 'O pagamento online não abriu agora. Você pode tentar de novo em instantes ou concluir a assinatura do <strong></strong> direto com a gente:<br><a target="_blank" rel="noopener" style="display:inline-block;margin-top:10px;padding:10px 18px;border-radius:980px;background:#25D366;color:#04080f;font-weight:700;text-decoration:none;">Concluir pelo WhatsApp →</a>';
+    box.querySelector('strong').textContent = name;
+    box.querySelector('a').href = wa;
+    box.scrollIntoView({behavior:'smooth', block:'nearest'});
+  }
   const btns = document.querySelectorAll('a[href*="#planos"], a[href*="/#planos"]');
   btns.forEach(function(btn){
     // Only intercept actual purchase buttons, not the nav 'Planos' link
@@ -423,7 +446,7 @@ Quer saber como? Clique no link da bio e faça o diagnóstico gratuito da sua cl
         if(d.ok && d.url) { window.location.href = d.url; }
         else {
           btn.textContent = orig; btn.style.opacity='1';
-          alert('Erro ao iniciar pagamento. Tente novamente ou entre em contato via WhatsApp.');
+          checkoutFallback(btn, 'kit5');
         }
       } catch(err) {
         btn.textContent = orig; btn.style.opacity='1';

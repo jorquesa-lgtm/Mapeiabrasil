@@ -21,3 +21,7 @@ dist-ssr
 *.sln
 *.sw?
 .env
+
+# Python (tests/e2e)
+__pycache__/
+*.pyc

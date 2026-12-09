@@ -34,10 +34,6 @@ const SUGGESTED = [
   "Como conectar o Z-API ao Make?",
 ];
 
-const MATURITY: Record<string, string> = {
-  "1": "Inicial", "2": "Em Despertar", "3": "Em Transição",
-  "4": "Escalável", "5": "Avançado",
-};
 
 export default function CopilotDrawer({ context }: CopilotDrawerProps) {
   const [open, setOpen] = useState(false);
