@@ -147,7 +147,7 @@ Deno.serve(async (req: Request) => {
     const ai = await callClaude({
       task: "site_extract",
       messages: [{ role: "user", content: prompt }],
-      maxTokens: 1200,
+      maxTokens: 2500,
       timeoutMs: 30_000,
     });
     if (!ai.ok) {

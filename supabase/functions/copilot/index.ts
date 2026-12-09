@@ -47,6 +47,15 @@ function getKitKnowledge(kitPlans: string[]): string {
 }
 
 function buildSystemPrompt(ctx: DiagnosticContext, kitPlans: string[]): string {
+  // The panel may send a partial diagnostic (older reports, cached clients).
+  // Missing sections become empty instead of crashing the whole reply.
+  ctx = {
+    ...ctx,
+    area_scores: ctx.area_scores ?? {},
+    quick_wins: Array.isArray(ctx.quick_wins) ? ctx.quick_wins : [],
+    roadmap: ctx.roadmap ?? {},
+    gaps: Array.isArray(ctx.gaps) ? ctx.gaps : [],
+  };
   const hasKits = kitPlans.length > 0;
   const kitNames = kitPlans.map(p => KIT_KNOWLEDGE[p]?.name || p).filter(Boolean);
   const kitKnowledge = getKitKnowledge(kitPlans);
