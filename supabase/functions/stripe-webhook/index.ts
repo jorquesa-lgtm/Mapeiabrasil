@@ -260,6 +260,18 @@ Deno.serve(async (req: Request) => {
       // verify-premium (called client-side after the quiz) will link and unlock
       // the row once it exists.
 
+      // "Ativar" tool purchase: mark the pending activation as active. This was
+      // only in the hand-deployed production version; kept so nothing is lost
+      // when the webhook is deployed from the repository.
+      const ativarActivationId: string | null = session.metadata?.ativar_activation_id || null;
+      if (ativarActivationId) {
+        const { error: ativarErr } = await supabase
+          .from("ativar_activations")
+          .update({ status: "active", stripe_subscription_id: subscriptionId || sessionId })
+          .eq("id", ativarActivationId);
+        if (ativarErr) console.error("[stripe-webhook] ativar activation failed:", ativarErr);
+      }
+
       // Trigger report generation only when the purchase is linked to a real
       // diagnostic row with AI data already generated.
       if (matchedRow) {
