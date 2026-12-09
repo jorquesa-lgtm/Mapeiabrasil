@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { callClaude, extractJson } from "../_shared/ai.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -143,39 +144,21 @@ Deno.serve(async (req: Request) => {
 
     // Call Claude
     const prompt = buildPrompt(normalised, websiteText, companyLabel);
-    const anthropicRes = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "x-api-key": ANTHROPIC_API_KEY,
-        "anthropic-version": "2023-06-01",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "claude-haiku-4-5-20251001",
-        max_tokens: 1200,
-        messages: [{ role: "user", content: prompt }],
-      }),
+    const ai = await callClaude({
+      task: "site_extract",
+      messages: [{ role: "user", content: prompt }],
+      maxTokens: 1200,
+      timeoutMs: 30_000,
     });
-
-    if (!anthropicRes.ok) {
-      const errBody = await anthropicRes.text();
-      console.error("[scrape-company] anthropic error", anthropicRes.status, errBody);
+    if (!ai.ok) {
       return new Response(JSON.stringify({ ok: true, intel: null, warning: "ai_error" }), {
         status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const anthropicData = await anthropicRes.json();
-    const rawText = anthropicData?.content?.[0]?.text ?? "";
-
-    let intel: CompanyIntel | null = null;
-    try {
-      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-      intel = JSON.parse(jsonMatch ? jsonMatch[0] : rawText);
-    } catch {
-      console.error("[scrape-company] JSON parse failed", rawText.slice(0, 300));
-    }
+    const intel = extractJson(ai.text) as CompanyIntel | null;
+    if (!intel) console.error("[scrape-company] JSON parse failed", ai.text.slice(0, 300));
 
     return new Response(JSON.stringify({ ok: true, intel }), {
       status: 200,

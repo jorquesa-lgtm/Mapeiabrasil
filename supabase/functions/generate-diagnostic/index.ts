@@ -1,4 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { callClaude, extractJson, PROMPT_VERSIONS } from "../_shared/ai.ts";
+import { catalogForPrompt } from "../_shared/tools.ts";
+import { finalizeReport, isCompleteReport } from "../_shared/report.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -6,8 +9,6 @@ const corsHeaders = {
   "Access-Control-Allow-Headers":
     "Content-Type, Authorization, X-Client-Info, Apikey",
 };
-
-const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
 
 interface CompanyIntel {
   industry?: string | null;
@@ -94,7 +95,13 @@ function buildPrompt(input: DiagInput): string {
   const globalDiff = input.global_score - benchmark.global;
   const globalDiffStr = globalDiff >= 0 ? `+${globalDiff} pontos acima da media` : `${globalDiff} pontos abaixo da media`;
 
-  const answerLines = Object.entries(input.answer_labels)
+  // The quiz sends size and budget inside the answers, not as top-level
+  // fields, so the prompt used to say "Tamanho: nao informado / Orcamento: R$0".
+  const labels = input.answer_labels || {};
+  const sizeLabel = input.company_size || labels.company_size || "nao informado";
+  const budgetLabel = input.budget || labels.tools_budget || "nao informado";
+
+  const answerLines = Object.entries(labels)
     .map(([k, v]) => `- ${k}: ${v}`)
     .join("\n");
 
@@ -150,9 +157,9 @@ Com base nas respostas do diagnostico de maturidade abaixo, gere um relatorio pe
 ## Dados do diagnostico
 - Empresa: ${input.company_name || "nao informado"}
 - Setor: ${input.sector || "nao informado"}
-- Tamanho: ${input.company_size || "nao informado"}
-- Faturamento mensal: ${input.revenue || "nao informado"}
-- Orcamento mensal para ferramentas: R$${input.budget || "0"}
+- Tamanho: ${sizeLabel}
+- Estagio / faturamento: ${input.revenue || labels.stage || "nao informado"}
+- Orcamento mensal para ferramentas: ${budgetLabel}
 - Score global: ${input.global_score}/100 (${globalDiffStr} do setor)
 - Nivel de maturidade: ${input.maturity_level}/5
 
@@ -194,8 +201,7 @@ Responda EXCLUSIVAMENTE em JSON valido, sem markdown, sem code blocks, com esta 
     {
       "title": "titulo curto da acao",
       "description": "2-3 frases explicando o que fazer e por que funciona para este setor",
-      "tool": "nome da ferramenta principal",
-      "tool_cost": "faixa de custo (ex: Gratuito, R$97/mes)",
+      "tool": "nome da ferramenta principal (do catalogo abaixo sempre que possivel)",
       "impact": "resultado esperado em 30 dias",
       "area": "chave da area (infra, process, ai, data, sales, service)"
     }
@@ -208,7 +214,8 @@ Responda EXCLUSIVAMENTE em JSON valido, sem markdown, sem code blocks, com esta 
         {
           "title": "titulo da acao",
           "description": "o que fazer concretamente",
-          "tool": "ferramenta"
+          "tool": "ferramenta",
+          "area": "chave da area (infra, process, ai, data, sales, service)"
         }
       ]
     },
@@ -219,7 +226,8 @@ Responda EXCLUSIVAMENTE em JSON valido, sem markdown, sem code blocks, com esta 
         {
           "title": "titulo da acao",
           "description": "o que fazer concretamente",
-          "tool": "ferramenta"
+          "tool": "ferramenta",
+          "area": "chave da area (infra, process, ai, data, sales, service)"
         }
       ]
     },
@@ -230,7 +238,8 @@ Responda EXCLUSIVAMENTE em JSON valido, sem markdown, sem code blocks, com esta 
         {
           "title": "titulo da acao",
           "description": "o que fazer concretamente",
-          "tool": "ferramenta"
+          "tool": "ferramenta",
+          "area": "chave da area (infra, process, ai, data, sales, service)"
         }
       ]
     }
@@ -238,9 +247,7 @@ Responda EXCLUSIVAMENTE em JSON valido, sem markdown, sem code blocks, com esta 
   "process_audit": {
     "process_name": "nome do processo mais critico identificado",
     "current_state": "como funciona hoje (2 frases)",
-    "automation_potential": "porcentagem de 0 a 100",
-    "hours_saved_week": "numero estimado de horas por semana",
-    "money_saved_month": "faixa em reais por mes",
+    "automation_potential": "numero de 0 a 100: quanto deste processo pode ser automatizado",
     "steps": [
       {
         "label": "etapa do processo",
@@ -259,12 +266,15 @@ Responda EXCLUSIVAMENTE em JSON valido, sem markdown, sem code blocks, com esta 
   ]
 }
 
+## Catalogo de ferramentas (escolha daqui sempre que possivel)
+${catalogForPrompt()}
+
 Regras:
+- NAO escreva precos, custos de ferramentas, horas economizadas nem valores em reais economizados: o sistema calcula e preenche esses numeros. Seu papel e julgar o que fazer, em que ordem e com qual ferramenta.
 - Gere EXATAMENTE 3 quick_wins ordenados por impacto.
 - O primeiro quick win deve ser da area com MENOR score.
 - Gere EXATAMENTE 3 acoes por fase no roadmap.
-- Todas as ferramentas devem caber no orcamento de R$${input.budget || "0"}/mes.
-- Se o orcamento e 0, use SOMENTE ferramentas gratuitas.
+- As ferramentas devem caber no orcamento mensal informado (${budgetLabel}). Com orcamento baixo ou nao informado, use SOMENTE ferramentas com plano gratuito do catalogo.
 - Os gaps devem ser de 2 a 4 items.
 - O process_audit deve ter 3 steps.
 - Escreva em portugues brasileiro correto, com acentos e cedilhas (o JSON aceita UTF-8). Nunca use aspas duplas dentro dos textos.
@@ -272,26 +282,8 @@ Regras:
 - Valores de lista fixa (severity, position, status, area) devem ser copiados exatamente como no modelo acima, sem acento.
 - Retorne APENAS o JSON, nada mais.
 - Se company_size estiver nas respostas, calibre todas as recomendacoes ao porte real: para 'solo' ou '2-5 pessoas', priorize ferramentas gratuitas ou de baixo custo; para '51-200' ou '200+', priorize integracao de sistemas e processos escalaveis.
-- Se tools_budget estiver nas respostas, NUNCA recomende ferramentas cujo custo mensal exceda esse orcamento; inclua a faixa de custo no campo tool_cost de quick_wins.
+- Se tools_budget estiver nas respostas, NUNCA recomende ferramentas pagas quando o orcamento for 'ate_100' ou 'indefinido'.
 - Mencione o porte e orcamento da empresa na level_description para mostrar que o diagnostico e personalizado.`;
-}
-
-// The UI and report colour gaps by exact keys ("critico", "importante"...).
-// Strip accents from enum-like fields in case the model writes "crítico".
-function plainKey(v: unknown): unknown {
-  return typeof v === "string"
-    ? v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase()
-    : v;
-}
-function normalizeEnums(d: Record<string, unknown>) {
-  const gaps = d?.gaps as Array<Record<string, unknown>> | undefined;
-  gaps?.forEach((g) => { g.severity = plainKey(g.severity); g.area = plainKey(g.area); });
-  const qws = d?.quick_wins as Array<Record<string, unknown>> | undefined;
-  qws?.forEach((q) => { q.area = plainKey(q.area); });
-  const bench = d?.benchmark as Record<string, unknown> | undefined;
-  if (bench) bench.position = plainKey(bench.position);
-  const steps = (d?.process_audit as Record<string, unknown> | undefined)?.steps as Array<Record<string, unknown>> | undefined;
-  steps?.forEach((st) => { st.status = plainKey(st.status); });
 }
 
 Deno.serve(async (req: Request) => {
@@ -307,16 +299,6 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    if (!ANTHROPIC_API_KEY) {
-      return new Response(
-        JSON.stringify({ error: "ai_not_configured", fallback: true }),
-        {
-          status: 200,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
-      );
-    }
-
     const input = (await req.json()) as DiagInput;
 
     if (
@@ -335,69 +317,42 @@ Deno.serve(async (req: Request) => {
 
     const prompt = buildPrompt(input);
 
-    const anthropicRes = await fetch(
-      "https://api.anthropic.com/v1/messages",
-      {
-        method: "POST",
-        headers: {
-          "x-api-key": ANTHROPIC_API_KEY,
-          "anthropic-version": "2023-06-01",
-          "Content-Type": "application/json",
-        },
-        // The full report JSON regularly exceeded 3000 tokens, so the reply
-        // was cut off mid-object and JSON.parse failed for every visitor
-        // (ai_parse_error -> generic fallback). 6000 leaves headroom; the
-        // assistant prefill "{" makes the model start directly with JSON.
-        body: JSON.stringify({
-          model: "claude-haiku-4-5-20251001",
-          max_tokens: 6000,
-          messages: [
-            { role: "user", content: prompt },
-            { role: "assistant", content: "{" },
-          ],
-        }),
-      },
-    );
+    // Execution task -> cheap model. The paid report is upgraded by the
+    // decision model after payment (see upgrade-report).
+    const ai = await callClaude({
+      task: "diagnostic_draft",
+      messages: [{ role: "user", content: prompt }],
+      maxTokens: 6000,
+      timeoutMs: 90_000,
+    });
 
-    if (!anthropicRes.ok) {
-      const errBody = await anthropicRes.text();
-      console.error("[generate-diagnostic] anthropic error", anthropicRes.status, errBody);
+    if (!ai.ok) {
       return new Response(
         JSON.stringify({ error: "ai_error", fallback: true }),
-        {
-          status: 200,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
 
-    const anthropicData = await anthropicRes.json();
-    // Re-attach the prefilled "{" and drop any markdown fences.
-    const rawText = ("{" + (anthropicData?.content?.[0]?.text ?? ""))
-      .replace(/```(?:json)?/g, "")
-      .trim();
-
-    let parsed;
-    try {
-      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-      parsed = JSON.parse(jsonMatch ? jsonMatch[0] : rawText);
-    } catch {
+    const parsed = extractJson(ai.text);
+    if (!isCompleteReport(parsed)) {
       console.error(
-        "[generate-diagnostic] JSON parse failed",
-        "stop_reason=", anthropicData?.stop_reason,
-        "output_tokens=", anthropicData?.usage?.output_tokens,
-        rawText.slice(0, 300),
+        "[generate-diagnostic] unusable AI output",
+        "stop_reason=", ai.stopReason,
+        "output_tokens=", ai.outputTokens,
+        ai.text.slice(0, 300),
       );
       return new Response(
         JSON.stringify({ error: "ai_parse_error", fallback: true }),
-        {
-          status: 200,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
 
-    normalizeEnums(parsed);
+    // Facts are filled in by code: tool costs from the catalog, savings by arithmetic.
+    finalizeReport(parsed, input.answers, String(input.answers?.company_size ?? input.company_size ?? ""), {
+      tier: "standard",
+      model: ai.model,
+      prompt_version: PROMPT_VERSIONS.diagnostic_draft,
+    });
 
     return new Response(
       JSON.stringify({ ok: true, data: parsed }),

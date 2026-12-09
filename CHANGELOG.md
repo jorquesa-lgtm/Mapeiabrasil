@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-09 — Deterministic first; the right model for each task (ADR 0001)
+
+Needs a backend deploy to take effect (migration + functions) — see `docs/RUNBOOK.md` §2.
+
+### Changed
+- **Numbers are no longer written by the model.** Tool costs come from a tool catalog; hours and R$ saved are calculated from the customer's answers, with the calculation shown in the report.
+- **Copilot answers known kit problems by rule** (20 documented problems) without calling a model.
+- **Model per task, in one place.** Draft analysis, website reading and Copilot run on the cheap model (`claude-haiku-5-5`); the paid report is reviewed and rewritten once by the decision model (`claude-opus-5-5`). Automatic fallback if a model id is retired.
+- **AI cost tracking**: every call logged to `ai_usage_log`; monthly view `ai_cost_monthly`. Prompt versions recorded.
+
+### Fixed
+- The diagnostic prompt said "Tamanho: não informado / Orçamento: R$0" for every customer (fields were read from the wrong place).
+- Copilot returned the raw provider error (billing details) to the browser.
+- Roadmap goals were all created with category "geral" (actions now carry their area).
+- "R$R$…" in the panel and in the report e-mail when the saving already had a currency sign.
+- Brand spelled "MapeAI" in the Copilot prompt.
+
 ## 2026-12-09 — Audit fixes (site and customer panel)
 
 ### Fixed

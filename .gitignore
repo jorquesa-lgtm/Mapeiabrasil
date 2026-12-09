@@ -25,3 +25,6 @@ dist-ssr
 # Python (tests/e2e)
 __pycache__/
 *.pyc
+
+# Deno (edge function tests)
+deno.lock

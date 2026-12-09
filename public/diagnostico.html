@@ -815,6 +815,8 @@
         </div>
       </div>
 
+      <p id="finalReportNote" role="status" style="display:none;margin:0 0 20px;padding:12px 16px;border-radius:12px;background:rgba(0,119,204,.07);border:1px solid rgba(0,119,204,.2);font-size:14px;color:var(--secondary);"></p>
+
       <!-- Payment still settling (Pix/boleto): shown instead of the upsell -->
       <div class="upsell" id="payPendingBox" style="display:none;">
         <span class="upsell-pill">Pagamento em confirmação</span>
@@ -1953,6 +1955,48 @@ async function saveFullDiagnostic(whatsapp, company){
   if (state.premiumVerified) fireAdsPurchase();
   renderResult();
   showScreen('result');
+  if (state.premiumVerified) pollFinalReport();
+}
+
+// After payment the server has a stronger model review the analysis and write
+// the final report (upgrade-report). The customer sees the report at once and
+// the reviewed version replaces it when ready. Any failure leaves the current
+// report in place.
+let _finalReportPolling = false;
+async function pollFinalReport(){
+  if (_finalReportPolling || !state.diagId || !state.aiData) return;
+  if (state.aiData._meta && state.aiData._meta.tier === 'premium') return;
+  _finalReportPolling = true;
+  const note = document.getElementById('finalReportNote');
+  const setNote = (t) => { if (note) { note.textContent = t; note.style.display = t ? '' : 'none'; } };
+  setNote('Seu relatório está passando pela revisão final da análise avançada. Ele será atualizado nesta página em instantes.');
+  try {
+    for (let i = 0; i < 25; i++) {
+      let d = null;
+      try {
+        const r = await fetch(`${SUPABASE_URL}/functions/v1/upgrade-report`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SUPABASE_ANON_KEY}`, apikey: SUPABASE_ANON_KEY },
+          body: JSON.stringify({ diag_id: state.diagId }),
+        });
+        if (!r.ok) break;                       // not available / not unlocked: keep the current report
+        d = await r.json().catch(() => null);
+      } catch (_) { break; }
+      if (!d || !d.status || d.status === 'skipped' || d.status === 'no_draft') break;
+      if (d.status === 'done' && d.data) {
+        if (d.data._meta && d.data._meta.tier === 'premium') {
+          state.aiData = d.data;
+          try { sessionStorage.setItem('mapeia_diag_result', JSON.stringify(d.data)); } catch (_) {}
+          renderResult();
+          setNote('Relatório final pronto: revisado pela análise avançada.');
+          return;
+        }
+        break;
+      }
+      await new Promise(res => setTimeout(res, 6000));
+    }
+    setNote('');
+  } finally { _finalReportPolling = false; }
 }
 
 // Remembers, for this tab only, that this diagnostic was unlocked, so a reload
@@ -2510,6 +2554,7 @@ async function handlePaidReturn(sessionId, accessCode){
     fireAdsPurchase();
     renderResult();
     showScreen('result');
+    pollFinalReport();
   } else if (state.aiData) {
     // Payment not confirmed. Show the result again: with a "pagamento em
     // confirmação" notice for Pix/boleto, or the unlock offer otherwise.
@@ -2963,7 +3008,8 @@ function renderProcessAudit(){
     <div class="proc-metric">
       <div class="proc-metric-val">${esc(String(pa.money_saved_month || 'N/A'))}</div>
       <div class="proc-metric-lbl">Economia / mês</div>
-    </div>`;
+    </div>${pa.estimate_basis ? `
+    <p style="grid-column:1/-1;margin:0;font-size:12px;line-height:1.5;color:var(--muted);text-align:left;">${esc(String(pa.estimate_basis))}</p>` : ''}`;
 
   const stepsBox = document.getElementById('procSteps');
   stepsBox.innerHTML = '';
