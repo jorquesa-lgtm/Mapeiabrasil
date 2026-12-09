@@ -1,0 +1,36 @@
+# Per-function settings used by `supabase functions deploy`.
+# verify_jwt mirrors what is running in production (checked 2026-12-09):
+# functions called by Stripe, by schedules or that do their own checks are public.
+project_id = "vaekdvwevooqrlubctoj"
+
+[functions.generate-diagnostic]
+verify_jwt = true
+[functions.whatsapp-messages]
+verify_jwt = true
+[functions.whatsapp-send]
+verify_jwt = true
+
+[functions.upgrade-report]
+verify_jwt = false
+[functions.generate-report]
+verify_jwt = false
+[functions.verify-premium]
+verify_jwt = false
+[functions.stripe-webhook]
+verify_jwt = false
+[functions.create-checkout]
+verify_jwt = false
+[functions.create-kit-checkout]
+verify_jwt = false
+[functions.capture-lead]
+verify_jwt = false
+[functions.copilot]
+verify_jwt = false
+[functions.scrape-company]
+verify_jwt = false
+[functions.validate-access-code]
+verify_jwt = false
+[functions.activate-kit-code]
+verify_jwt = false
+[functions.monthly-alerts]
+verify_jwt = false

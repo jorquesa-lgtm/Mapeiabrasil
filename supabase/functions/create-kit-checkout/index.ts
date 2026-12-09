@@ -5,15 +5,16 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-// Price IDs — confirmed live in Stripe (BRL, recurring monthly).
+// Price IDs — live in Stripe (BRL, recurring monthly). Amounts checked in
+// Stripe on 2026-12-09: kits R$149/month, bundle R$499/month.
 // Env secrets take priority; hardcoded IDs are the fallback.
 const KIT_PRICE_DEFAULTS: Record<string, string> = {
-  kit1:   "price_1TafZv3ZopExAYorc9oKjs8c",   // R$250/mo — Atendente 24h
-  kit2:   "price_1TafaA3ZopExAYoruX85gX5Z",   // R$199/mo — Follow-up de Leads
-  kit3:   "price_1TafaN3ZopExAYorlTdfy4aJ",   // R$199/mo — Agendamento Anti-No-Show
-  kit4:   "price_1Tafaa3ZopExAYornmIJhp1C",   // R$199/mo — Cobrança Amigável
-  kit5:   "price_1Tafao3ZopExAYorfYjqKLVu",   // R$199/mo — Presença Social
-  bundle: "price_1Tafb43ZopExAYoriJ0BaK0U",   // R$699/mo — Pacote Completo
+  kit1:   "price_1TafZv3ZopExAYorc9oKjs8c",   // R$149/mo — Atendente 24h
+  kit2:   "price_1TafaA3ZopExAYoruX85gX5Z",   // R$149/mo — Follow-up de Leads
+  kit3:   "price_1TafaN3ZopExAYorlTdfy4aJ",   // R$149/mo — Agendamento Anti-No-Show
+  kit4:   "price_1Tafaa3ZopExAYornmIJhp1C",   // R$149/mo — Cobrança Amigável
+  kit5:   "price_1Tafao3ZopExAYorfYjqKLVu",   // R$149/mo — Presença Social
+  bundle: "price_1Tafb43ZopExAYoriJ0BaK0U",   // R$499/mo — Pacote Completo
 };
 const KIT_PRICE_SECRETS: Record<string, string> = {
   kit1: "STRIPE_KIT1_PRICE", kit2: "STRIPE_KIT2_PRICE",
@@ -68,8 +69,8 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const kit: string = (body.kit || "").toLowerCase().trim();
     const email: string = (body.email || "").trim();
-    const successUrl: string = body.success_url || `https://mapeiabrasil.com/kits/obrigado.html?kit=${kit}`;
-    const cancelUrl: string = body.cancel_url || `https://mapeiabrasil.com/kits/`;
+    const successUrl: string = body.success_url || `https://www.mapeiabrasil.com/kits/obrigado.html?kit=${kit}`;
+    const cancelUrl: string = body.cancel_url || `https://www.mapeiabrasil.com/kits/`;
 
     if (!KIT_PRICE_SECRETS[kit]) {
       return json({ ok: false, error: "invalid_kit", valid: Object.keys(KIT_PRICE_SECRETS) }, 400);
@@ -115,7 +116,7 @@ Deno.serve(async (req: Request) => {
     const session = await stripeRes.json();
     if (!stripeRes.ok) {
       console.error("Stripe error:", session);
-      return json({ ok: false, error: "stripe_error", detail: session?.error?.message }, 500);
+      return json({ ok: false, error: "stripe_error" }, 500);
     }
 
     return json({ ok: true, url: session.url, session_id: session.id });
