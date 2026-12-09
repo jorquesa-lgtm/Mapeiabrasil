@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Public values (they ship in the browser bundle). The e2e checks mock
+      # every backend call, so nothing reaches this project during CI.
+      VITE_SUPABASE_URL: https://vaekdvwevooqrlubctoj.supabase.co
+      VITE_SUPABASE_ANON_KEY: ci-placeholder-not-used
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx eslint src
+      - run: npm run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright
+      - name: End-to-end checks (backend mocked, system Chrome)
+        run: |
+          npx vite preview --port 4173 --strictPort &
+          npx --yes wait-on http://localhost:4173/diagnostico.html --timeout 30000
+          tests/e2e/run_all.sh http://localhost:4173
