@@ -24,7 +24,7 @@ jobs:
       - run: npm run typecheck
       - run: npx eslint src
       - run: npm run build
-      - name: Unit tests (rules: savings, tool catalog, FAQ matcher, model routing)
+      - name: Unit tests for the rules (savings, tool catalog, FAQ matcher, model routing)
         run: npm run test:unit
       - uses: denoland/setup-deno@v2
         with:
